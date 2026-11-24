@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniSkylines — Construtor de Cidades 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Canvas 3D Container -->
+  <div id="viewport" aria-label="Cenário 3D MiniSkylines"></div>
+
+  <!-- Tela de carregamento sutil -->
+  <div id="loading-overlay">
+    <div class="loader-card">
+      <div class="loader-brand">MINI<span>SKYLINES</span></div>
+      <div class="loader-subtitle">Gerando vale fluvial, shaders atmosféricos e vegetação procedural...</div>
+      <div class="loader-bar"><div class="loader-bar-fill" id="loader-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- HUD Interface (Inspirada em Cities: Skylines II) -->
+  <div id="hud">
+    <!-- Barra Superior Minimalista: Nome da Cidade, Clima/Luz e Dicas de Câmera -->
+    <header class="hud-top">
+      <div class="glass-pill city-badge">
+        <span class="city-dot"></span>
+        <span class="city-name">Vale do Rio Claro</span>
+        <span class="city-divider"></span>
+        <span class="weather-info" id="weather-label" title="Temperatura e condição atmosférica">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          19°C
+        </span>
+        <span class="city-divider"></span>
+        <span class="seed-chip" title="Seed do mapa atual (mesma seed = mesmo mapa)">
+          <span class="seed-caption">SEED</span>
+          <span class="seed-value" id="seed-value">—</span>
+          <button type="button" class="seed-copy-btn" id="btn-copy-seed" title="Copiar seed" aria-label="Copiar seed">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="12" height="12" rx="2"></rect>
+              <path d="M5 15V5a2 2 0 0 1 2-2h10"></path>
+            </svg>
+          </button>
+        </span>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="glass-pill sun-control" title="Ajustar horário do dia (Dia / Pôr do Sol / Noite)">
+          <span class="sun-label" id="time-phase-label">Dia</span>
+          <input type="range" id="sun-slider" min="0" max="23.75" value="9.5" step="0.25" aria-label="Horário do dia" />
+        </div>
+        <div class="glass-pill action-pill-group">
+          <button type="button" class="pill-action-btn accent" id="btn-new-map" title="Gerar um novo mapa procedural a partir de uma seed">Novo Mapa</button>
+          <span class="pill-sep"></span>
+          <button type="button" class="pill-action-btn" id="btn-save" title="Salvar cidade no navegador (localStorage)">Salvar</button>
+          <span class="pill-sep"></span>
+          <button type="button" class="pill-action-btn" id="btn-load" title="Carregar cidade salva">Carregar</button>
+          <span class="pill-sep"></span>
+          <button type="button" class="pill-action-btn accent" id="btn-example" title="Carregar Cidade Exemplo pronta nos dois lados do rio">Cidade Exemplo</button>
+        </div>
+        <button class="glass-icon-btn" id="btn-photo" title="Modo Foto: oculta HUD e salva PNG em alta resolução (P)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+        </button>
+        <button class="glass-icon-btn" id="btn-grid" title="Alternar grade topográfica de construção (G)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path>
+          </svg>
+        </button>
+        <button class="glass-icon-btn" id="btn-reset-cam" title="Centralizar câmera no vale (Home)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Notificação Toast discreta -->
+    <div class="hud-toast glass-pill hidden" id="hud-toast" role="status"></div>
+
+    <!-- Dica compacta de controles e coordenadas -->
+    <div class="controls-hint glass-pill" id="controls-hint">
+      <span><kbd>Botão Direito</kbd> Girar</span>
+      <span class="hint-sep">•</span>
+      <span><kbd>Meio</kbd> / <kbd>WASD</kbd> Mover</span>
+      <span class="hint-sep">•</span>
+      <span><kbd>Scroll</kbd> Zoom</span>
+      <button class="hint-close" id="close-hint" title="Ocultar dica" aria-label="Ocultar dica">×</button>
+    </div>
+
+    <!-- Sub-painel flutuante das ferramentas (abre ao selecionar uma aba) -->
+    <div class="tool-drawer glass-panel hidden" id="tool-drawer" role="region" aria-label="Opções da categoria selecionada">
+      <div class="drawer-header">
+        <div>
+          <h3 id="drawer-title">Estradas</h3>
+          <p id="drawer-desc">Selecione uma estrutura para posicionar no terreno</p>
+        </div>
+        <div class="drawer-header-actions">
+          <div class="brush-size-group hidden" id="road-mode-group" role="group" aria-label="Modo de traçado da estrada">
+            <span class="brush-size-label">Traçado</span>
+            <button type="button" class="brush-size-btn active" data-road-mode="straight" title="Estrada em linha reta">Reta</button>
+            <button type="button" class="brush-size-btn" data-road-mode="curve" title="Estrada em curva Bézier (3 cliques • Atalho: C)">Curva</button>
+          </div>
+          <div class="brush-size-group hidden" id="brush-size-group" role="group" aria-label="Tamanho do pincel">
+            <span class="brush-size-label">Pincel</span>
+            <button type="button" class="brush-size-btn" data-brush-size="small" title="Pincel Pequeno (8m)">Pequeno</button>
+            <button type="button" class="brush-size-btn active" data-brush-size="medium" title="Pincel Médio (16m)">Médio</button>
+            <button type="button" class="brush-size-btn" data-brush-size="large" title="Pincel Grande (28m)">Grande</button>
+          </div>
+          <button class="drawer-close" id="drawer-close" title="Fechar painel (Esc)">×</button>
+        </div>
+      </div>
+      <div class="drawer-items" id="drawer-items"></div>
+    </div>
+
+    <!-- Painel Financeiro Compacto (abre ao clicar no dinheiro no HUD) -->
+    <div class="budget-panel glass-panel hidden" id="budget-panel" role="dialog" aria-label="Orçamento da cidade">
+      <div class="bp-header">
+        <div>
+          <h3>Orçamento Municipal</h3>
+          <p>Fluxo financeiro por minuto</p>
+        </div>
+        <button class="drawer-close" id="budget-close" title="Fechar orçamento">×</button>
+      </div>
+
+      <div class="bp-section">
+        <div class="bp-section-title">Receitas (Impostos RCI)</div>
+        <div class="bp-row"><span>Residencial</span><span class="bp-pos" id="bp-inc-res">+$0</span></div>
+        <div class="bp-row"><span>Comercial</span><span class="bp-pos" id="bp-inc-com">+$0</span></div>
+        <div class="bp-row"><span>Industrial</span><span class="bp-pos" id="bp-inc-ind">+$0</span></div>
+      </div>
+
+      <div class="bp-section">
+        <div class="bp-section-title">Despesas (Manutenção)</div>
+        <div class="bp-row"><span>Estradas &amp; Pontes</span><span class="bp-neg" id="bp-exp-roads">-$0</span></div>
+        <div class="bp-row"><span>Energia</span><span class="bp-neg" id="bp-exp-power">-$0</span></div>
+        <div class="bp-row"><span>Água</span><span class="bp-neg" id="bp-exp-water">-$0</span></div>
+        <div class="bp-row"><span>Serviços Públicos</span><span class="bp-neg" id="bp-exp-services">-$0</span></div>
+      </div>
+
+      <div class="bp-infra-row">
+        <div class="bp-chip"><span class="bp-chip-lbl">Energia</span><strong id="bp-power-stat">0/0 MW</strong></div>
+        <div class="bp-chip"><span class="bp-chip-lbl">Água</span><strong id="bp-water-stat">0/0 m³</strong></div>
+        <div class="bp-chip"><span class="bp-chip-lbl">Satisfação</span><strong id="bp-sat-stat">70%</strong></div>
+      </div>
+
+      <div class="bp-total-row">
+        <span>Saldo Líquido / min</span>
+        <strong id="bp-net-total">$0/min</strong>
+      </div>
+    </div>
+
+    <!-- Tooltip flutuante de construção / orçamento / ponte -->
+    <!-- Modal compacto: Novo Mapa procedural por Seed -->
+    <div class="newmap-backdrop hidden" id="newmap-modal" role="dialog" aria-modal="true" aria-labelledby="newmap-title">
+      <div class="newmap-card glass-panel">
+        <div class="bp-header">
+          <div>
+            <h3 id="newmap-title">Novo Mapa</h3>
+            <p>Mesma seed sempre gera o mesmo relevo, rio e florestas</p>
+          </div>
+          <button class="drawer-close" id="newmap-close" title="Fechar (Esc)">×</button>
+        </div>
+        <label class="newmap-label" for="newmap-style">Estilo do Relevo</label>
+        <select id="newmap-style" class="newmap-select">
+          <option value="">Aleatório (pela Seed)</option>
+          <option value="meander">Vale Sinuoso</option>
+          <option value="lakes">Região dos Lagos</option>
+          <option value="coastal">Costa &amp; Mar</option>
+          <option value="alpine">Cordilheira Alpina</option>
+          <option value="bay">Baía &amp; Ilha Fluvial</option>
+        </select>
+        <label class="newmap-label" for="newmap-seed-input">Seed</label>
+        <div class="newmap-input-row">
+          <input type="text" id="newmap-seed-input" class="newmap-input" maxlength="32" placeholder="Ex.: VALE-01 ou 849201 (vazio = aleatória)" autocomplete="off" spellcheck="false" />
+          <button type="button" class="newmap-dice-btn" id="newmap-dice" title="Sortear seed aleatória" aria-label="Sortear seed aleatória">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+              <circle cx="8" cy="8" r="1.2" fill="currentColor"></circle>
+              <circle cx="16" cy="8" r="1.2" fill="currentColor"></circle>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+              <circle cx="8" cy="16" r="1.2" fill="currentColor"></circle>
+              <circle cx="16" cy="16" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </button>
+        </div>
+        <p class="newmap-warning">A cidade atual (estradas, prédios, serviços e veículos) será apagada e o orçamento volta para $50.000.</p>
+        <button type="button" class="newmap-generate-btn" id="newmap-generate">Gerar Mapa</button>
+      </div>
+    </div>
+
+    <!-- Tooltip flutuante de construção / orçamento / ponte -->
+    <div class="build-tooltip hidden" id="build-tooltip">
+      <div class="bt-title" id="bt-title">Rua Local</div>
+      <div class="bt-meta" id="bt-meta">-$240 • 20m</div>
+    </div>
+
+    <!-- Toast de status de ferramenta ativa -->
+    <div class="active-tool-banner glass-pill hidden" id="active-tool-banner">
+      <span class="tool-pulse" id="tool-pulse"></span>
+      <span id="active-tool-text">Modo Inspeção</span>
+      <span class="coords-readout" id="coords-readout">X: 0, Z: 0</span>
+    </div>
+
+    <!-- Barra Inferior Principal (Cities: Skylines II Layout) -->
+    <footer class="hud-bottom">
+      <!-- Bloco Esquerdo: Velocidade & Data + Demanda RCI -->
+      <div class="hud-cluster glass-panel status-left">
+        <div class="time-section">
+          <div class="date-row">
+            <span class="sim-date" id="sim-date">Dia 1 • 08:00</span>
+            <span class="sim-state-badge" id="sim-state-badge">1x</span>
+          </div>
+          <div class="speed-controls" role="group" aria-label="Velocidade da simulação">
+            <button class="speed-btn" data-speed="0" title="Pausar (Espaço)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+                <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+              </svg>
+            </button>
+            <button class="speed-btn active" data-speed="1" title="Velocidade Normal (1)">1x</button>
+            <button class="speed-btn" data-speed="2" title="Velocidade Rápida (2)">2x</button>
+            <button class="speed-btn" data-speed="3" title="Velocidade Máxima (3)">3x</button>
+          </div>
+        </div>
+
+        <div class="v-divider"></div>
+
+        <!-- Barras Verticais de Demanda RCI -->
+        <div class="rci-widget" title="Demanda Residencial, Comercial e Industrial">
+          <div class="rci-col">
+            <div class="rci-track">
+              <div class="rci-fill rci-r" id="rci-bar-r" style="height: 74%"></div>
+            </div>
+            <span class="rci-label">R</span>
+          </div>
+          <div class="rci-col">
+            <div class="rci-track">
+              <div class="rci-fill rci-c" id="rci-bar-c" style="height: 46%"></div>
+            </div>
+            <span class="rci-label">C</span>
+          </div>
+          <div class="rci-col">
+            <div class="rci-track">
+              <div class="rci-fill rci-i" id="rci-bar-i" style="height: 58%"></div>
+            </div>
+            <span class="rci-label">I</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bloco Central: Abas de Construção -->
+      <nav class="hud-cluster glass-panel build-dock" aria-label="Ferramentas de construção">
+        <button class="dock-tab" data-category="roads" title="Estradas (Atalho: R)">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20L9 4"></path>
+              <path d="M20 20L15 4"></path>
+              <path d="M12 6v2m0 4v2m0 4v2"></path>
+            </svg>
+          </span>
+          <span class="tab-label">Estradas</span>
+        </button>
+
+        <button class="dock-tab" data-category="zoning" title="Zoneamento">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="8" height="8" rx="1.5"></rect>
+              <rect x="13" y="3" width="8" height="8" rx="1.5"></rect>
+              <rect x="3" y="13" width="8" height="8" rx="1.5"></rect>
+              <rect x="13" y="13" width="8" height="8" rx="1.5"></rect>
+            </svg>
+          </span>
+          <span class="tab-label">Zoneamento</span>
+        </button>
+
+        <button class="dock-tab" data-category="utilities" title="Energia & Água">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"></path>
+            </svg>
+          </span>
+          <span class="tab-label">Energia &amp; Água</span>
+        </button>
+
+        <button class="dock-tab" data-category="services" title="Serviços Urbanos">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18"></path>
+              <path d="M5 21V8l7-4 7 4v13"></path>
+              <path d="M12 9v5m-2.5-2.5h5"></path>
+            </svg>
+          </span>
+          <span class="tab-label">Serviços</span>
+        </button>
+
+        <button class="dock-tab" data-category="landscaping" title="Paisagismo & Relevo (Atalho: T)">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 19l5.5-9 4.5 6 3-4 5 7H3z"></path>
+              <circle cx="17.5" cy="6.5" r="2"></circle>
+            </svg>
+          </span>
+          <span class="tab-label">Paisagismo</span>
+        </button>
+
+        <div class="v-divider"></div>
+
+        <button class="dock-tab demolish-tab" data-category="demolish" title="Demolir (Atalho: B)">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 17h11l3-6H8l-3 6z"></path>
+              <path d="M17 11l3-4 2 2-3 5"></path>
+              <circle cx="6.5" cy="19" r="2"></circle>
+              <circle cx="13.5" cy="19" r="2"></circle>
+            </svg>
+          </span>
+          <span class="tab-label">Demolir</span>
+        </button>
+      </nav>
+
+      <!-- Bloco Direito: Tesouro ($50.000 clicável) & População -->
+      <div class="hud-cluster glass-panel status-right">
+        <button type="button" class="stat-metric stat-budget-btn" id="btn-budget" title="Clique para abrir o painel de receitas e despesas">
+          <span class="stat-caption">TESOURO ▾</span>
+          <div class="stat-value-row">
+            <span class="stat-value money-value" id="stat-money">$50.000</span>
+            <span class="stat-delta neutral" id="stat-delta">$0/min</span>
+          </div>
+        </button>
+
+        <div class="v-divider"></div>
+
+        <div class="stat-metric">
+          <span class="stat-caption">POPULAÇÃO</span>
+          <div class="stat-value-row">
+            <svg class="pop-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span class="stat-value" id="stat-pop">0</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Barra minimalista exibida apenas no Modo Foto (fora do HUD oculto) -->
+  <div class="photo-exit-bar glass-pill hidden" id="photo-exit-bar">
+    <span>Modo Foto</span>
+    <span class="pill-sep"></span>
+    <button type="button" class="pill-action-btn accent" id="btn-photo-snap">Salvar PNG (HD)</button>
+    <span class="pill-sep"></span>
+    <button type="button" class="pill-action-btn" id="btn-photo-exit">Sair (Esc)</button>
+  </div>
+
+  <!-- Módulos procedurais puros (compatíveis com file:// e servidores HTTP) -->
+  <script src="js/noise.js"></script>
+  <script src="js/shaders.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/roads.js"></script>
+  <script src="js/services.js"></script>
+  <script src="js/buildings.js"></script>
+  <script src="js/zoning.js"></script>
+  <script src="js/traffic.js"></script>
+  <script src="js/persistence.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- Carregamento do Three.js via CDN -->
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+    window.THREE = THREE;
+    window.MiniSkylines.boot(THREE);
+  </script>
+</body>
+</html>
