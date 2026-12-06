@@ -60,6 +60,21 @@
 
     const keys = new Set();
     let enabled = true;
+    let canSingleTouchPanFn = () => true;
+
+    const touchState = {
+      mode: 'none',
+      lastX: 0,
+      lastY: 0,
+      lastMidX: 0,
+      lastMidY: 0,
+      lastDist: 0,
+      lastAngle: 0
+    };
+
+    function setSingleTouchPan(fn) {
+      canSingleTouchPanFn = typeof fn === 'function' ? fn : () => true;
+    }
 
     function setEnabled(val) {
       enabled = Boolean(val);
@@ -67,8 +82,22 @@
         keys.clear();
         pointer.isRotating = false;
         pointer.isPanning = false;
+        touchState.mode = 'none';
         domElement.style.cursor = '';
       }
+    }
+
+    function panByScreenDelta(dx, dy) {
+      const panScale = state.curDist * 0.00145;
+      const forwardX = -Math.sin(state.curYaw);
+      const forwardZ = -Math.cos(state.curYaw);
+      const rightX = Math.cos(state.curYaw);
+      const rightZ = -Math.sin(state.curYaw);
+
+      state.targetX -= (rightX * dx - forwardX * dy) * panScale;
+      state.targetZ -= (rightZ * dx - forwardZ * dy) * panScale;
+      state.targetX = clamp(state.targetX, -limits.panBound, limits.panBound);
+      state.targetZ = clamp(state.targetZ, -limits.panBound, limits.panBound);
     }
 
     function resetView() {
@@ -115,17 +144,104 @@
       }
 
       if (pointer.isPanning) {
-        const panScale = state.curDist * 0.00145;
-        const forwardX = -Math.sin(state.curYaw);
-        const forwardZ = -Math.cos(state.curYaw);
-        const rightX = Math.cos(state.curYaw);
-        const rightZ = -Math.sin(state.curYaw);
-
-        state.targetX -= (rightX * dx - forwardX * dy) * panScale;
-        state.targetZ -= (rightZ * dx - forwardZ * dy) * panScale;
-        state.targetX = clamp(state.targetX, -limits.panBound, limits.panBound);
-        state.targetZ = clamp(state.targetZ, -limits.panBound, limits.panBound);
+        panByScreenDelta(dx, dy);
       }
+    });
+
+    function getTouchPairMetrics(t0, t1) {
+      const dx = t1.clientX - t0.clientX;
+      const dy = t1.clientY - t0.clientY;
+      return {
+        midX: (t0.clientX + t1.clientX) * 0.5,
+        midY: (t0.clientY + t1.clientY) * 0.5,
+        dist: Math.hypot(dx, dy),
+        angle: Math.atan2(dy, dx)
+      };
+    }
+
+    domElement.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!enabled) return;
+        if (e.touches.length === 1) {
+          if (canSingleTouchPanFn()) {
+            touchState.mode = 'pan1';
+            touchState.lastX = e.touches[0].clientX;
+            touchState.lastY = e.touches[0].clientY;
+          } else {
+            touchState.mode = 'none';
+          }
+        } else if (e.touches.length >= 2) {
+          e.preventDefault();
+          const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
+          touchState.mode = 'multi';
+          touchState.lastMidX = m.midX;
+          touchState.lastMidY = m.midY;
+          touchState.lastDist = m.dist;
+          touchState.lastAngle = m.angle;
+        }
+      },
+      { passive: false }
+    );
+
+    domElement.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!enabled) return;
+        if (touchState.mode === 'pan1' && e.touches.length === 1) {
+          e.preventDefault();
+          const t = e.touches[0];
+          const dx = t.clientX - touchState.lastX;
+          const dy = t.clientY - touchState.lastY;
+          touchState.lastX = t.clientX;
+          touchState.lastY = t.clientY;
+          panByScreenDelta(dx, dy);
+        } else if (e.touches.length >= 2) {
+          e.preventDefault();
+          const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
+          if (touchState.mode !== 'multi') {
+            touchState.mode = 'multi';
+            touchState.lastMidX = m.midX;
+            touchState.lastMidY = m.midY;
+            touchState.lastDist = m.dist;
+            touchState.lastAngle = m.angle;
+            return;
+          }
+
+          // Pan com o ponto médio dos dois dedos
+          panByScreenDelta(m.midX - touchState.lastMidX, m.midY - touchState.lastMidY);
+
+          // Pinça para Zoom
+          if (touchState.lastDist > 8 && m.dist > 8) {
+            const zoomRatio = touchState.lastDist / m.dist;
+            state.distance = clamp(state.distance * zoomRatio, limits.minDist, limits.maxDist);
+          }
+
+          // Torção para rotação da câmera (Yaw)
+          let dAngle = m.angle - touchState.lastAngle;
+          if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+          if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+          state.yaw -= dAngle * 1.05;
+
+          touchState.lastMidX = m.midX;
+          touchState.lastMidY = m.midY;
+          touchState.lastDist = m.dist;
+          touchState.lastAngle = m.angle;
+        }
+      },
+      { passive: false }
+    );
+
+    domElement.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2 && touchState.mode === 'multi') {
+        touchState.mode = 'none';
+      } else if (e.touches.length === 0) {
+        touchState.mode = 'none';
+      }
+    });
+
+    domElement.addEventListener('touchcancel', () => {
+      touchState.mode = 'none';
     });
 
     window.addEventListener('mouseup', (e) => {
@@ -240,6 +356,7 @@
       pointer,
       update,
       setEnabled,
+      setSingleTouchPan,
       resetView,
       onResize
     };

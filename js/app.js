@@ -115,6 +115,9 @@
     let toolGrid = false;
     let targetGridMix = 0.0;
     let activeToolConfig = null;
+    if (camCtrl.setSingleTouchPan) {
+      camCtrl.setSingleTouchPan(() => !activeToolConfig);
+    }
     let raycastDirty = true;
 
     let roadStartSnap = null;
@@ -347,6 +350,20 @@
       },
       onToggleDriveCam: () => {
         if (driveSystem) driveSystem.toggleCameraView();
+      },
+      onDriveColor: () => {
+        if (!driveSystem || !driveSystem.isActive()) return;
+        const name = driveSystem.cycleCarColor();
+        hud.showToast(`Cor: ${name}`);
+      },
+      onDriveReset: () => {
+        if (!driveSystem || !driveSystem.isActive()) return;
+        driveSystem.placeOnNearestRoadOrGround(driveSystem.state.x, driveSystem.state.z);
+        hud.showToast('Carro reposicionado na estrada');
+      },
+      onDriveControl: (ctrl, pressed) => {
+        if (!driveSystem || !driveSystem.isActive()) return;
+        driveSystem.setVirtualControl(ctrl, pressed);
       },
       onEnterPhotoMode: () => {
         resetActiveSubAction(true);
@@ -721,30 +738,34 @@
       hud.setBuildTooltip(null);
     }
 
+    function beginPrimaryAction(clientX, clientY) {
+      pointerScreen.isLeftDown = true;
+      pointerScreen.downX = clientX;
+      pointerScreen.downY = clientY;
+      if (activeToolConfig && activeToolConfig.category === 'zoning' && lastHoverPoint) {
+        zoningSystem.paintAt(lastHoverPoint.x, lastHoverPoint.z, activeToolConfig.tool.zoneKey, 6.2);
+      } else if (activeToolConfig && activeToolConfig.category === 'landscaping' && lastHoverPoint) {
+        const toolId = activeToolConfig.tool.id;
+        const radius = hud.simState.brushRadius;
+        if (toolId === 'land-level') {
+          terraformLevelY = world.getTerrainHeight(lastHoverPoint.x, lastHoverPoint.z);
+        } else if (toolId === 'land-trees') {
+          if (assets.plantTreesAt(lastHoverPoint.x, lastHoverPoint.z, radius, isNatureBlocked) > 0) {
+            naturePlantedDirty = true;
+          }
+          natureBrushCooldown = 0.11;
+        } else if (toolId === 'land-nature') {
+          if (assets.plantRocksShrubsAt(lastHoverPoint.x, lastHoverPoint.z, radius, isNatureBlocked) > 0) {
+            naturePlantedDirty = true;
+          }
+          natureBrushCooldown = 0.11;
+        }
+      }
+    }
+
     renderer.domElement.addEventListener('mousedown', (e) => {
       if (e.button === 0) {
-        pointerScreen.isLeftDown = true;
-        pointerScreen.downX = e.clientX;
-        pointerScreen.downY = e.clientY;
-        if (activeToolConfig && activeToolConfig.category === 'zoning' && lastHoverPoint) {
-          zoningSystem.paintAt(lastHoverPoint.x, lastHoverPoint.z, activeToolConfig.tool.zoneKey, 6.2);
-        } else if (activeToolConfig && activeToolConfig.category === 'landscaping' && lastHoverPoint) {
-          const toolId = activeToolConfig.tool.id;
-          const radius = hud.simState.brushRadius;
-          if (toolId === 'land-level') {
-            terraformLevelY = world.getTerrainHeight(lastHoverPoint.x, lastHoverPoint.z);
-          } else if (toolId === 'land-trees') {
-            if (assets.plantTreesAt(lastHoverPoint.x, lastHoverPoint.z, radius, isNatureBlocked) > 0) {
-              naturePlantedDirty = true;
-            }
-            natureBrushCooldown = 0.11;
-          } else if (toolId === 'land-nature') {
-            if (assets.plantRocksShrubsAt(lastHoverPoint.x, lastHoverPoint.z, radius, isNatureBlocked) > 0) {
-              naturePlantedDirty = true;
-            }
-            natureBrushCooldown = 0.11;
-          }
-        }
+        beginPrimaryAction(e.clientX, e.clientY);
       }
     });
 
@@ -772,13 +793,8 @@
       finishLandscapeStroke();
     });
 
-    renderer.domElement.addEventListener('mouseup', (e) => {
-      if (e.button !== 0 || !pointerScreen.isLeftDown) return;
-      pointerScreen.isLeftDown = false;
-      finishLandscapeStroke();
-
-      const dragDist = Math.hypot(e.clientX - pointerScreen.downX, e.clientY - pointerScreen.downY);
-      if (dragDist > 8 || !activeToolConfig || !lastHoverPoint) return;
+    function executePrimaryClickAction() {
+      if (!activeToolConfig || !lastHoverPoint) return;
 
       // 1. Ação de Construção de Estradas / Pontes (Reta: 2 cliques | Curva: 3 cliques)
       if (activeToolConfig.category === 'roads') {
@@ -910,16 +926,99 @@
           }
         }
       }
+    }
+
+    renderer.domElement.addEventListener('mouseup', (e) => {
+      if (e.button !== 0 || !pointerScreen.isLeftDown) return;
+      pointerScreen.isLeftDown = false;
+      finishLandscapeStroke();
+
+      const dragDist = Math.hypot(e.clientX - pointerScreen.downX, e.clientY - pointerScreen.downY);
+      if (dragDist > 8) return;
+      executePrimaryClickAction();
+    });
+
+    function updatePointerNDC(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerScreen.x = clientX;
+      pointerScreen.y = clientY;
+      mouseNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      pointerInside = true;
+      raycastDirty = true;
+    }
+
+    let touchGestureMulti = false;
+
+    renderer.domElement.addEventListener(
+      'touchstart',
+      (e) => {
+        if (driveSystem && driveSystem.state.active) return;
+        if (e.touches.length >= 2) {
+          touchGestureMulti = true;
+          pointerScreen.isLeftDown = false;
+          finishLandscapeStroke();
+          return;
+        }
+        if (e.touches.length === 1 && activeToolConfig) {
+          touchGestureMulti = false;
+          e.preventDefault();
+          const t = e.touches[0];
+          updatePointerNDC(t.clientX, t.clientY);
+          refreshToolHover();
+          beginPrimaryAction(t.clientX, t.clientY);
+        }
+      },
+      { passive: false }
+    );
+
+    renderer.domElement.addEventListener(
+      'touchmove',
+      (e) => {
+        if (driveSystem && driveSystem.state.active) return;
+        if (e.touches.length >= 2) {
+          touchGestureMulti = true;
+          pointerScreen.isLeftDown = false;
+          finishLandscapeStroke();
+          return;
+        }
+        if (e.touches.length === 1 && activeToolConfig && !touchGestureMulti) {
+          e.preventDefault();
+          const t = e.touches[0];
+          updatePointerNDC(t.clientX, t.clientY);
+          refreshToolHover();
+        }
+      },
+      { passive: false }
+    );
+
+    renderer.domElement.addEventListener('touchend', (e) => {
+      if (driveSystem && driveSystem.state.active) return;
+      if (pointerScreen.isLeftDown) {
+        pointerScreen.isLeftDown = false;
+        finishLandscapeStroke();
+      }
+      if (e.touches.length === 0) {
+        if (!touchGestureMulti && activeToolConfig) {
+          refreshToolHover();
+          executePrimaryClickAction();
+        }
+        touchGestureMulti = false;
+        pointerInside = false;
+        hud.setBuildTooltip(null);
+      }
+    });
+
+    renderer.domElement.addEventListener('touchcancel', () => {
+      pointerScreen.isLeftDown = false;
+      finishLandscapeStroke();
+      touchGestureMulti = false;
+      pointerInside = false;
+      hud.setBuildTooltip(null);
     });
 
     renderer.domElement.addEventListener('mousemove', (e) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointerScreen.x = e.clientX;
-      pointerScreen.y = e.clientY;
-      mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      pointerInside = true;
-      raycastDirty = true;
+      updatePointerNDC(e.clientX, e.clientY);
     });
 
     renderer.domElement.addEventListener('mouseleave', () => {

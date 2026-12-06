@@ -262,8 +262,11 @@
     const btnPhotoExit = document.getElementById('btn-photo-exit');
     const photoExitBar = document.getElementById('photo-exit-bar');
     const driveHud = document.getElementById('drive-hud');
+    const btnDriveColor = document.getElementById('btn-drive-color');
+    const btnDriveReset = document.getElementById('btn-drive-reset');
     const btnDriveCam = document.getElementById('btn-drive-cam');
     const btnDriveExit = document.getElementById('btn-drive-exit');
+    const driveTouchBtns = document.querySelectorAll('.drive-touch-btn');
     const driveSpeedVal = document.getElementById('drive-speed-val');
     const driveCamLabel = document.getElementById('drive-cam-label');
     const seedValueEl = document.getElementById('seed-value');
@@ -275,7 +278,18 @@
     const newMapDice = document.getElementById('newmap-dice');
     const newMapGenerate = document.getElementById('newmap-generate');
     const hudRoot = document.getElementById('hud');
+    const btnMobileMenu = document.getElementById('btn-mobile-menu');
     const hudToast = document.getElementById('hud-toast');
+    let mobileMenuOpen = false;
+
+    function toggleMobileMenu(force) {
+      mobileMenuOpen = typeof force === 'boolean' ? force : !mobileMenuOpen;
+      if (hudRoot) hudRoot.classList.toggle('mobile-menu-open', mobileMenuOpen);
+      if (btnMobileMenu) {
+        btnMobileMenu.classList.toggle('active', mobileMenuOpen);
+        btnMobileMenu.setAttribute('aria-expanded', String(mobileMenuOpen));
+      }
+    }
     let toastTimer = null;
     let photoModeActive = false;
     let driveModeActive = false;
@@ -709,13 +723,51 @@
       });
     }
 
-    if (btnSave) btnSave.addEventListener('click', () => callbacks.onSaveCity && callbacks.onSaveCity());
-    if (btnLoad) btnLoad.addEventListener('click', () => callbacks.onLoadCity && callbacks.onLoadCity());
-    if (btnExample) btnExample.addEventListener('click', () => callbacks.onLoadExample && callbacks.onLoadExample());
-    if (btnDrive) btnDrive.addEventListener('click', () => callbacks.onEnterDriveMode && callbacks.onEnterDriveMode());
+    if (btnSave) btnSave.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onSaveCity) callbacks.onSaveCity(); });
+    if (btnLoad) btnLoad.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onLoadCity) callbacks.onLoadCity(); });
+    if (btnExample) btnExample.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onLoadExample) callbacks.onLoadExample(); });
+    if (btnDrive) btnDrive.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onEnterDriveMode) callbacks.onEnterDriveMode(); });
+    if (btnDriveColor) btnDriveColor.addEventListener('click', () => callbacks.onDriveColor && callbacks.onDriveColor());
+    if (btnDriveReset) btnDriveReset.addEventListener('click', () => callbacks.onDriveReset && callbacks.onDriveReset());
     if (btnDriveCam) btnDriveCam.addEventListener('click', () => callbacks.onToggleDriveCam && callbacks.onToggleDriveCam());
     if (btnDriveExit) btnDriveExit.addEventListener('click', () => callbacks.onExitDriveMode && callbacks.onExitDriveMode());
-    if (btnPhoto) btnPhoto.addEventListener('click', () => callbacks.onEnterPhotoMode && callbacks.onEnterPhotoMode());
+
+    // Botões táteis multi-toque do Modo Dirigir (Pointer Events permitem acelerar + virar juntos)
+    driveTouchBtns.forEach((btn) => {
+      const ctrl = btn.dataset.driveCtrl;
+      if (!ctrl) return;
+      const release = () => {
+        btn.classList.remove('pressed');
+        if (callbacks.onDriveControl) callbacks.onDriveControl(ctrl, false);
+      };
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (btn.setPointerCapture) {
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        btn.classList.add('pressed');
+        if (callbacks.onDriveControl) callbacks.onDriveControl(ctrl, true);
+      });
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
+    });
+    if (btnPhoto) btnPhoto.addEventListener('click', () => {
+      toggleMobileMenu(false);
+      if (callbacks.onEnterPhotoMode) callbacks.onEnterPhotoMode();
+    });
+    if (btnMobileMenu) {
+      btnMobileMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMobileMenu();
+      });
+    }
+    document.addEventListener('pointerdown', (e) => {
+      if (!mobileMenuOpen) return;
+      if (!e.target || !e.target.closest('.hud-top')) {
+        toggleMobileMenu(false);
+      }
+    });
     if (btnPhotoSnap) btnPhotoSnap.addEventListener('click', () => callbacks.onCapturePhoto && callbacks.onCapturePhoto());
     if (btnPhotoExit) btnPhotoExit.addEventListener('click', () => setPhotoMode(false));
 

@@ -2,7 +2,8 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f16" />
   <title>MiniSkylines — Construtor de Cidades 3D</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -52,42 +53,49 @@
           <span class="sun-label" id="time-phase-label">Dia</span>
           <input type="range" id="sun-slider" min="0" max="23.75" value="9.5" step="0.25" aria-label="Horário do dia" />
         </div>
-        <div class="glass-pill action-pill-group">
-          <button type="button" class="pill-action-btn accent" id="btn-new-map" title="Gerar um novo mapa procedural a partir de uma seed">Novo Mapa</button>
-          <span class="pill-sep"></span>
-          <button type="button" class="pill-action-btn" id="btn-save" title="Salvar cidade no navegador (localStorage)">Salvar</button>
-          <span class="pill-sep"></span>
-          <button type="button" class="pill-action-btn" id="btn-load" title="Carregar cidade salva">Carregar</button>
-          <span class="pill-sep"></span>
-          <button type="button" class="pill-action-btn accent" id="btn-example" title="Carregar Cidade Exemplo pronta nos dois lados do rio">Cidade Exemplo</button>
+        <div class="hud-top-actions">
+          <div class="glass-pill action-pill-group">
+            <button type="button" class="pill-action-btn accent" id="btn-new-map" title="Gerar um novo mapa procedural a partir de uma seed">Novo Mapa</button>
+            <span class="pill-sep mobile-extra"></span>
+            <button type="button" class="pill-action-btn mobile-extra" id="btn-save" title="Salvar cidade no navegador (localStorage)">Salvar</button>
+            <span class="pill-sep"></span>
+            <button type="button" class="pill-action-btn" id="btn-load" title="Carregar cidade salva">Carregar</button>
+            <span class="pill-sep mobile-extra"></span>
+            <button type="button" class="pill-action-btn accent mobile-extra" id="btn-example" title="Carregar Cidade Exemplo pronta nos dois lados do rio">Cidade Exemplo</button>
+          </div>
+          <button class="glass-icon-btn" id="btn-drive" title="Modo Dirigir: pilote um carro pela cidade (F)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path>
+              <circle cx="7.5" cy="17.5" r="1.5"></circle>
+              <circle cx="16.5" cy="17.5" r="1.5"></circle>
+              <path d="M5 12h14"></path>
+            </svg>
+          </button>
+          <button class="glass-icon-btn mobile-extra" id="btn-photo" title="Modo Foto: oculta HUD e salva PNG em alta resolução (P)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+          </button>
+          <button class="glass-icon-btn mobile-extra" id="btn-grid" title="Alternar grade topográfica de construção (G)" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path>
+            </svg>
+          </button>
+          <button class="glass-icon-btn mobile-extra" id="btn-reset-cam" title="Centralizar câmera no vale (Home)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="8"></circle>
+              <circle cx="12" cy="12" r="2"></circle>
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2"></path>
+            </svg>
+          </button>
+          <button class="glass-icon-btn mobile-menu-toggle" id="btn-mobile-menu" title="Mais informações e opções" aria-expanded="false" aria-label="Abrir menu com nome da cidade, seed e mais opções">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
         </div>
-        <button class="glass-icon-btn" id="btn-drive" title="Modo Dirigir: pilote um carro pela cidade (F)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path>
-            <circle cx="7.5" cy="17.5" r="1.5"></circle>
-            <circle cx="16.5" cy="17.5" r="1.5"></circle>
-            <path d="M5 12h14"></path>
-          </svg>
-        </button>
-        <button class="glass-icon-btn" id="btn-photo" title="Modo Foto: oculta HUD e salva PNG em alta resolução (P)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-            <circle cx="12" cy="13" r="4"></circle>
-          </svg>
-        </button>
-        <button class="glass-icon-btn" id="btn-grid" title="Alternar grade topográfica de construção (G)" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-            <path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path>
-          </svg>
-        </button>
-        <button class="glass-icon-btn" id="btn-reset-cam" title="Centralizar câmera no vale (Home)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="12" cy="12" r="8"></circle>
-            <circle cx="12" cy="12" r="2"></circle>
-            <path d="M12 2v2m0 16v2M2 12h2m16 0h2"></path>
-          </svg>
-        </button>
       </div>
     </header>
 
@@ -378,10 +386,32 @@
       <span class="drive-badge">Modo Dirigir</span>
       <span class="pill-sep"></span>
       <span class="drive-controls-hint"><kbd>WASD</kbd> Dirigir • <kbd>Shift</kbd> Turbo • <kbd>Espaço</kbd> Freio de Mão • <kbd>C</kbd> Câmera • <kbd>V</kbd> Cor • <kbd>R</kbd> Estrada</span>
+      <span class="pill-sep drive-hint-sep"></span>
+      <button type="button" class="pill-action-btn" id="btn-drive-color" title="Trocar cor do carro (V)">Cor</button>
+      <span class="pill-sep"></span>
+      <button type="button" class="pill-action-btn" id="btn-drive-reset" title="Voltar à estrada mais próxima (R)">Estrada</button>
       <span class="pill-sep"></span>
       <button type="button" class="pill-action-btn accent" id="btn-drive-cam">Câmera (C)</button>
       <span class="pill-sep"></span>
       <button type="button" class="pill-action-btn" id="btn-drive-exit">Sair (Esc)</button>
+    </div>
+
+    <!-- Controles táteis na tela para celular/tablet -->
+    <div class="drive-touch-controls" id="drive-touch-controls" aria-label="Controles táteis do carro">
+      <div class="drive-touch-pad drive-touch-steer">
+        <button type="button" class="drive-touch-btn" data-drive-ctrl="left" aria-label="Virar à esquerda">◀</button>
+        <button type="button" class="drive-touch-btn" data-drive-ctrl="right" aria-label="Virar à direita">▶</button>
+      </div>
+      <div class="drive-touch-pad drive-touch-pedals">
+        <div class="drive-touch-aux">
+          <button type="button" class="drive-touch-btn aux turbo" data-drive-ctrl="turbo" aria-label="Turbo">TURBO</button>
+          <button type="button" class="drive-touch-btn aux brake" data-drive-ctrl="handbrake" aria-label="Freio de mão">FREIO</button>
+        </div>
+        <div class="drive-touch-main-pedals">
+          <button type="button" class="drive-touch-btn pedal reverse" data-drive-ctrl="backward" aria-label="Ré / Frear">▼</button>
+          <button type="button" class="drive-touch-btn pedal gas" data-drive-ctrl="forward" aria-label="Acelerar">▲</button>
+        </div>
+      </div>
     </div>
 
     <div class="drive-speedo glass-panel">

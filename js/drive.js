@@ -297,6 +297,7 @@
     function enter(refX, refZ) {
       state.active = true;
       keys.clear();
+      clearVirtualInput();
       driveGroup.visible = true;
       placeOnNearestRoadOrGround(refX, refZ);
       if (onStateChangeCallback) onStateChangeCallback(true, getTelemetry());
@@ -307,9 +308,34 @@
       state.active = false;
       state.isOrbiting = false;
       keys.clear();
+      clearVirtualInput();
       driveGroup.visible = false;
       if (onStateChangeCallback) onStateChangeCallback(false, getTelemetry());
       return { x: state.x, z: state.z };
+    }
+
+    const virtualInput = {
+      forward: false,
+      backward: false,
+      left: false,
+      right: false,
+      handbrake: false,
+      turbo: false
+    };
+
+    function clearVirtualInput() {
+      virtualInput.forward = false;
+      virtualInput.backward = false;
+      virtualInput.left = false;
+      virtualInput.right = false;
+      virtualInput.handbrake = false;
+      virtualInput.turbo = false;
+    }
+
+    function setVirtualControl(key, pressed) {
+      if (key in virtualInput) {
+        virtualInput[key] = Boolean(pressed);
+      }
     }
 
     function toggleCameraView() {
@@ -366,6 +392,7 @@
 
       window.addEventListener('blur', () => {
         keys.clear();
+        clearVirtualInput();
         state.isOrbiting = false;
       });
     }
@@ -391,16 +418,56 @@
       window.addEventListener('mouseup', (e) => {
         if (e.button === 2) state.isOrbiting = false;
       });
+
+      // Órbita por toque (arrastar 1 dedo no cenário durante o Modo Dirigir)
+      domElement.addEventListener(
+        'touchstart',
+        (e) => {
+          if (!state.active || e.touches.length !== 1) return;
+          state.isOrbiting = true;
+          state.lastMouseX = e.touches[0].clientX;
+          state.lastMouseY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+
+      domElement.addEventListener(
+        'touchmove',
+        (e) => {
+          if (!state.active || !state.isOrbiting || e.touches.length !== 1) return;
+          e.preventDefault();
+          const t = e.touches[0];
+          const dx = t.clientX - state.lastMouseX;
+          const dy = t.clientY - state.lastMouseY;
+          state.lastMouseX = t.clientX;
+          state.lastMouseY = t.clientY;
+          state.orbitOffset -= dx * 0.0065;
+          state.orbitPitch = clamp(state.orbitPitch + dy * 0.004, 0.12, 0.72);
+        },
+        { passive: false }
+      );
+
+      domElement.addEventListener('touchend', () => {
+        if (state.active) state.isOrbiting = false;
+      });
+
+      domElement.addEventListener('touchcancel', () => {
+        if (state.active) state.isOrbiting = false;
+      });
     }
 
     function update(dt) {
       if (!state.active) return null;
       const stepDt = Math.min(dt, 0.05);
 
-      const accelInput = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const steerInput = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-      const handbrake = keys.has('Space');
-      const turbo = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const accelInput =
+        (keys.has('KeyW') || keys.has('ArrowUp') || virtualInput.forward ? 1 : 0) -
+        (keys.has('KeyS') || keys.has('ArrowDown') || virtualInput.backward ? 1 : 0);
+      const steerInput =
+        (keys.has('KeyA') || keys.has('ArrowLeft') || virtualInput.left ? 1 : 0) -
+        (keys.has('KeyD') || keys.has('ArrowRight') || virtualInput.right ? 1 : 0);
+      const handbrake = keys.has('Space') || virtualInput.handbrake;
+      const turbo = keys.has('ShiftLeft') || keys.has('ShiftRight') || virtualInput.turbo;
 
       const maxForward = state.onRoad ? (turbo ? 38.0 : 28.0) : turbo ? 22.0 : 16.5;
       const maxReverse = -10.5;
@@ -542,6 +609,7 @@
       cycleCarColor,
       placeOnNearestRoadOrGround,
       setNightFactor,
+      setVirtualControl,
       getTelemetry,
       onStateChange: (fn) => { onStateChangeCallback = fn; },
       update
