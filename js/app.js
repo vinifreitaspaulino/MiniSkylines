@@ -764,6 +764,7 @@
     }
 
     renderer.domElement.addEventListener('mousedown', (e) => {
+      if (performance.now() - lastTouchTime < 450) return;
       if (e.button === 0) {
         beginPrimaryAction(e.clientX, e.clientY);
       }
@@ -929,6 +930,7 @@
     }
 
     renderer.domElement.addEventListener('mouseup', (e) => {
+      if (performance.now() - lastTouchTime < 450) return;
       if (e.button !== 0 || !pointerScreen.isLeftDown) return;
       pointerScreen.isLeftDown = false;
       finishLandscapeStroke();
@@ -948,25 +950,64 @@
       raycastDirty = true;
     }
 
+    let lastTouchTime = -1000;
     let touchGestureMulti = false;
+    let multiTouchCooldownUntil = 0;
+    let pendingTouchTimer = null;
+    let pendingTouchStart = null;
+
+    function cancelPendingSingleTouch() {
+      if (pendingTouchTimer !== null) {
+        clearTimeout(pendingTouchTimer);
+        pendingTouchTimer = null;
+      }
+      pendingTouchStart = null;
+      if (pointerScreen.isLeftDown) {
+        pointerScreen.isLeftDown = false;
+        finishLandscapeStroke();
+      }
+      pointerInside = false;
+      sharedUniforms.uCursorActive.value = 0.0;
+      roadSystem.clearPreview();
+      roadSystem.setDemolishHighlight(null);
+      hud.setBuildTooltip(null);
+    }
 
     renderer.domElement.addEventListener(
       'touchstart',
       (e) => {
+        lastTouchTime = performance.now();
         if (driveSystem && driveSystem.state.active) return;
+
+        // 2+ dedos: prioridade total para câmera (pinça zoom, pan, rotação ou 3 dedos perspectiva)
         if (e.touches.length >= 2) {
           touchGestureMulti = true;
-          pointerScreen.isLeftDown = false;
-          finishLandscapeStroke();
+          multiTouchCooldownUntil = performance.now() + 260;
+          cancelPendingSingleTouch();
           return;
         }
+
         if (e.touches.length === 1 && activeToolConfig) {
+          if (performance.now() < multiTouchCooldownUntil) {
+            touchGestureMulti = true;
+            return;
+          }
           touchGestureMulti = false;
           e.preventDefault();
           const t = e.touches[0];
-          updatePointerNDC(t.clientX, t.clientY);
-          refreshToolHover();
-          beginPrimaryAction(t.clientX, t.clientY);
+          pendingTouchStart = { x: t.clientX, y: t.clientY };
+          if (pendingTouchTimer !== null) clearTimeout(pendingTouchTimer);
+
+          // Janela curta (75ms) para detectar chegada do 2º dedo na pinça sem interagir com o mapa
+          pendingTouchTimer = setTimeout(() => {
+            pendingTouchTimer = null;
+            if (!pendingTouchStart || touchGestureMulti || !activeToolConfig) return;
+            const pt = pendingTouchStart;
+            pendingTouchStart = null;
+            updatePointerNDC(pt.x, pt.y);
+            refreshToolHover();
+            beginPrimaryAction(pt.x, pt.y);
+          }, 75);
         }
       },
       { passive: false }
@@ -975,16 +1016,26 @@
     renderer.domElement.addEventListener(
       'touchmove',
       (e) => {
+        lastTouchTime = performance.now();
         if (driveSystem && driveSystem.state.active) return;
+
         if (e.touches.length >= 2) {
           touchGestureMulti = true;
-          pointerScreen.isLeftDown = false;
-          finishLandscapeStroke();
+          multiTouchCooldownUntil = performance.now() + 260;
+          cancelPendingSingleTouch();
           return;
         }
+
         if (e.touches.length === 1 && activeToolConfig && !touchGestureMulti) {
+          if (performance.now() < multiTouchCooldownUntil) return;
           e.preventDefault();
           const t = e.touches[0];
+          if (pendingTouchStart) {
+            // Ainda na janela de 75ms: apenas atualiza a posição para quando confirmar 1 dedo
+            pendingTouchStart.x = t.clientX;
+            pendingTouchStart.y = t.clientY;
+            return;
+          }
           updatePointerNDC(t.clientX, t.clientY);
           refreshToolHover();
         }
@@ -993,28 +1044,57 @@
     );
 
     renderer.domElement.addEventListener('touchend', (e) => {
+      lastTouchTime = performance.now();
       if (driveSystem && driveSystem.state.active) return;
-      if (pointerScreen.isLeftDown) {
-        pointerScreen.isLeftDown = false;
-        finishLandscapeStroke();
-      }
-      if (e.touches.length === 0) {
-        if (!touchGestureMulti && activeToolConfig) {
-          refreshToolHover();
-          executePrimaryClickAction();
+
+      if (touchGestureMulti) {
+        multiTouchCooldownUntil = performance.now() + 220;
+        cancelPendingSingleTouch();
+        if (e.touches.length === 0) {
+          touchGestureMulti = false;
         }
-        touchGestureMulti = false;
+        return;
+      }
+
+      if (e.touches.length === 0) {
+        if (activeToolConfig && performance.now() >= multiTouchCooldownUntil) {
+          if (pendingTouchStart) {
+            // Toque rápido (< 75ms) com 1 único dedo
+            const pt = pendingTouchStart;
+            if (pendingTouchTimer !== null) {
+              clearTimeout(pendingTouchTimer);
+              pendingTouchTimer = null;
+            }
+            pendingTouchStart = null;
+            updatePointerNDC(pt.x, pt.y);
+            refreshToolHover();
+            if (activeToolConfig.category === 'zoning' || activeToolConfig.category === 'landscaping') {
+              beginPrimaryAction(pt.x, pt.y);
+              pointerScreen.isLeftDown = false;
+              finishLandscapeStroke();
+            } else {
+              executePrimaryClickAction();
+            }
+          } else {
+            if (pointerScreen.isLeftDown) {
+              pointerScreen.isLeftDown = false;
+              finishLandscapeStroke();
+            }
+            refreshToolHover();
+            executePrimaryClickAction();
+          }
+        } else {
+          cancelPendingSingleTouch();
+        }
         pointerInside = false;
         hud.setBuildTooltip(null);
       }
     });
 
     renderer.domElement.addEventListener('touchcancel', () => {
-      pointerScreen.isLeftDown = false;
-      finishLandscapeStroke();
+      lastTouchTime = performance.now();
       touchGestureMulti = false;
-      pointerInside = false;
-      hud.setBuildTooltip(null);
+      cancelPendingSingleTouch();
     });
 
     renderer.domElement.addEventListener('mousemove', (e) => {

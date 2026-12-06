@@ -278,9 +278,31 @@
     const newMapDice = document.getElementById('newmap-dice');
     const newMapGenerate = document.getElementById('newmap-generate');
     const hudRoot = document.getElementById('hud');
+    const hudBottom = document.querySelector('.hud-bottom');
     const btnMobileMenu = document.getElementById('btn-mobile-menu');
     const hudToast = document.getElementById('hud-toast');
     let mobileMenuOpen = false;
+
+    function syncBottomOffset() {
+      if (!hudRoot || !hudBottom || !hudBottom.getBoundingClientRect) return;
+      const rect = hudBottom.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const offset = Math.max(76, Math.ceil(window.innerHeight - rect.top + 8));
+      hudRoot.style.setProperty('--hud-bottom-offset', `${offset}px`);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', syncBottomOffset);
+      if (typeof ResizeObserver !== 'undefined' && hudBottom) {
+        try {
+          const ro = new ResizeObserver(syncBottomOffset);
+          ro.observe(hudBottom);
+        } catch (_) {}
+      }
+      if (typeof requestAnimationFrame !== 'undefined') {
+        requestAnimationFrame(syncBottomOffset);
+      }
+    }
 
     function toggleMobileMenu(force) {
       mobileMenuOpen = typeof force === 'boolean' ? force : !mobileMenuOpen;
@@ -409,6 +431,7 @@
 
     function toggleBudgetPanel(forceVal) {
       simState.budgetOpen = typeof forceVal === 'boolean' ? forceVal : !simState.budgetOpen;
+      if (simState.budgetOpen) syncBottomOffset();
       if (budgetPanel) budgetPanel.classList.toggle('hidden', !simState.budgetOpen);
       if (btnBudget) btnBudget.classList.toggle('active', simState.budgetOpen);
     }
@@ -506,6 +529,7 @@
       if (!cat) return;
 
       simState.activeCategory = categoryKey;
+      syncBottomOffset();
 
       dockTabs.forEach((t) => {
         t.classList.toggle('active', t.dataset.category === categoryKey);

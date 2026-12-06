@@ -69,7 +69,8 @@
       lastMidX: 0,
       lastMidY: 0,
       lastDist: 0,
-      lastAngle: 0
+      lastAngle: 0,
+      lastTiltY: 0
     };
 
     function setSingleTouchPan(fn) {
@@ -163,15 +164,12 @@
       'touchstart',
       (e) => {
         if (!enabled) return;
-        if (e.touches.length === 1) {
-          if (canSingleTouchPanFn()) {
-            touchState.mode = 'pan1';
-            touchState.lastX = e.touches[0].clientX;
-            touchState.lastY = e.touches[0].clientY;
-          } else {
-            touchState.mode = 'none';
-          }
-        } else if (e.touches.length >= 2) {
+        if (e.touches.length >= 3) {
+          e.preventDefault();
+          touchState.mode = 'tilt3';
+          touchState.lastTiltY =
+            (e.touches[0].clientY + e.touches[1].clientY + e.touches[2].clientY) / 3;
+        } else if (e.touches.length === 2) {
           e.preventDefault();
           const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
           touchState.mode = 'multi';
@@ -179,6 +177,14 @@
           touchState.lastMidY = m.midY;
           touchState.lastDist = m.dist;
           touchState.lastAngle = m.angle;
+        } else if (e.touches.length === 1) {
+          if (canSingleTouchPanFn()) {
+            touchState.mode = 'pan1';
+            touchState.lastX = e.touches[0].clientX;
+            touchState.lastY = e.touches[0].clientY;
+          } else {
+            touchState.mode = 'none';
+          }
         }
       },
       { passive: false }
@@ -188,15 +194,18 @@
       'touchmove',
       (e) => {
         if (!enabled) return;
-        if (touchState.mode === 'pan1' && e.touches.length === 1) {
+        if (e.touches.length >= 3) {
           e.preventDefault();
-          const t = e.touches[0];
-          const dx = t.clientX - touchState.lastX;
-          const dy = t.clientY - touchState.lastY;
-          touchState.lastX = t.clientX;
-          touchState.lastY = t.clientY;
-          panByScreenDelta(dx, dy);
-        } else if (e.touches.length >= 2) {
+          const avgY = (e.touches[0].clientY + e.touches[1].clientY + e.touches[2].clientY) / 3;
+          if (touchState.mode !== 'tilt3') {
+            touchState.mode = 'tilt3';
+            touchState.lastTiltY = avgY;
+            return;
+          }
+          const dy = avgY - touchState.lastTiltY;
+          touchState.lastTiltY = avgY;
+          state.pitch = clamp(state.pitch + dy * 0.0062, limits.minPitch, limits.maxPitch);
+        } else if (e.touches.length === 2 && touchState.mode !== 'tilt3') {
           e.preventDefault();
           const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
           if (touchState.mode !== 'multi') {
@@ -227,13 +236,23 @@
           touchState.lastMidY = m.midY;
           touchState.lastDist = m.dist;
           touchState.lastAngle = m.angle;
+        } else if (touchState.mode === 'pan1' && e.touches.length === 1) {
+          e.preventDefault();
+          const t = e.touches[0];
+          const dx = t.clientX - touchState.lastX;
+          const dy = t.clientY - touchState.lastY;
+          touchState.lastX = t.clientX;
+          touchState.lastY = t.clientY;
+          panByScreenDelta(dx, dy);
         }
       },
       { passive: false }
     );
 
     domElement.addEventListener('touchend', (e) => {
-      if (e.touches.length < 2 && touchState.mode === 'multi') {
+      if (touchState.mode === 'tilt3' && e.touches.length < 3) {
+        touchState.mode = 'none';
+      } else if (touchState.mode === 'multi' && e.touches.length < 2) {
         touchState.mode = 'none';
       } else if (e.touches.length === 0) {
         touchState.mode = 'none';

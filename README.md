@@ -2,18 +2,21 @@
 
 **Mini Skylines** é um jogo 3D de construção e gerenciamento de cidades no navegador, inspirado em *Cities: Skylines*, com visual low-poly realista 100% procedural. O objetivo é planejar estradas e pontes, zonear áreas residenciais, comerciais e industriais, fornecer energia, água e serviços públicos, equilibrar o orçamento municipal, esculpir o relevo e até dirigir pela própria cidade.
 
+**Jogue online:** https://vinifreitaspaulino.github.io/MiniSkylines/
+
 ## Sobre o Trabalho
 
 Trabalho prático da disciplina de **Engenharia de Prompts Aplicada à Inteligência Artificial**, do curso de **Ciência da Computação** da **Uniube**. O projeto foi desenvolvido no **Google Antigravity** para aplicar técnicas de Engenharia de Prompt na criação, correção e evolução iterativa de uma aplicação funcional com auxílio de IA.
 
 ## Como Jogar
 
-Abra `index.html` no navegador (requer internet para carregar o Three.js via CDN). O mapa inicia com **$100.000**: construa estradas, pinte zonas **RCI** nas laterais, conecte **Energia & Água**, adicione **Serviços**, acompanhe o **Orçamento** clicando no tesouro e use **Paisagismo**, **Novo Mapa** ou **Cidade Exemplo** quando quiser.
+Acesse diretamente em https://vinifreitaspaulino.github.io/MiniSkylines/ (ou abra `index.html` localmente no navegador). O mapa inicia com **$100.000**: construa estradas, pinte zonas **RCI** nas laterais, conecte **Energia & Água**, adicione **Serviços**, acompanhe o **Orçamento** clicando no tesouro e use **Paisagismo**, **Novo Mapa** ou **Cidade Exemplo** quando quiser.
 
 - **Mouse:** botão esquerdo constrói/pinta/esculpe; botão direito arrasta para girar a câmera (clique rápido cancela/fecha); botão do meio move o mapa; scroll dá zoom.
+- **Celular / Toque:** 1 dedo move o mapa (ou constrói/pinta com ferramenta ativa); 2 dedos dão zoom (pinça), movem e giram; 3 dedos arrastando para cima/baixo alteram a perspectiva da câmera.
 - **Teclado:** `WASD`/Setas movem a câmera (`Shift` acelera), `Q`/`E` giram, `Home` centraliza, `Espaço` pausa, `1`/`2`/`3` mudam a velocidade, `G` alterna a grade e `Esc` cancela/sai.
 - **Atalhos de ferramentas:** `R` Estradas (`C` alterna Reta/Curva), `Z` Zoneamento, `T` Paisagismo, `B` Demolir, `P` Modo Foto (salva PNG em HD) e `F` Modo Dirigir.
-- **Modo Dirigir (`F`):** `WASD`/Setas dirigem, `Shift` ativa turbo, `Espaço` freio de mão, `C` alterna câmera (3ª Pessoa/Capô), `V` troca a cor do carro, `R` volta à estrada e `Esc` sai.
+- **Modo Dirigir (`F`):** `WASD`/Setas (ou botões táteis no celular) dirigem, `Shift` ativa turbo, `Espaço` freio de mão, `C` alterna câmera (3ª Pessoa/Capô), `V` troca a cor do carro, `R` volta à estrada e `Esc` sai.
 
 ## Capturas de Tela
 
