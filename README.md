@@ -17,19 +17,19 @@ Abra `index.html` no navegador (requer internet para carregar o Three.js via CDN
 
 ## Capturas de Tela
 
-![Vista aérea de uma cidade desenvolvida com pontes, torres comerciais e zona industrial](Captura%20de%20tela%202026-12-05%20232913.png)
+![Vista aérea de uma cidade desenvolvida com pontes, torres comerciais e zona industrial](assets/cidade-aerea.png)
 *Vista aérea de uma cidade com mais de 15 mil habitantes, pontes cruzando o rio, torres comerciais e distrito industrial.*
 
-![Detalhe urbano com estradas curvas, ponte com tráfego, parque urbano e prédios RCI](Captura%20de%20tela%202026-12-06%20000009.png)
+![Detalhe urbano com estradas curvas, ponte com tráfego, parque urbano e prédios RCI](assets/detalhe-urbano.png)
 *Detalhe da cidade mostrando estradas curvas, cruzamentos, ponte com tráfego vivo, parque urbano, torre de água e parque solar.*
 
-![Modo Dirigir em terceira pessoa pelas ruas da cidade com velocímetro](Captura%20de%20tela%202026-12-06%20001106.png)
+![Modo Dirigir em terceira pessoa pelas ruas da cidade com velocímetro](assets/modo-dirigir.png)
 *Modo Dirigir em 3ª pessoa circulando pelas ruas e cruzamentos da cidade com velocímetro e HUD dedicado.*
 
-![Mapa procedural ao amanhecer com cordilheira montanhosa e rio cortando o vale](Captura%20de%20tela%202026-12-05%20235850.png)
+![Mapa procedural ao amanhecer com cordilheira montanhosa e rio cortando o vale](assets/amanhecer-montanhas.png)
 *Geração procedural ao amanhecer com cordilheira montanhosa, rio contínuo e iluminação dinâmica.*
 
-![Mapa procedural no arquétipo Baía e Ilha Fluvial pronto para construir](Captura%20de%20tela%202026-12-06%20000049.png)
+![Mapa procedural no arquétipo Baía e Ilha Fluvial pronto para construir](assets/baia-ilha-fluvial.png)
 *Mapa procedural virgem no arquétipo Baía & Ilha Fluvial com distribuição natural de vegetação e margens.*
 
 ## Prompts Utilizados
