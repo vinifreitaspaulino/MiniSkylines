@@ -999,6 +999,96 @@ html, body {
 }
 
 /* ==========================================================================
+   Modo Dirigir (Velocímetro & Barra de Controles)
+   ========================================================================== */
+.drive-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.drive-top-bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+}
+
+.drive-badge {
+  font-weight: 700;
+  color: var(--accent-cs2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.drive-controls-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-secondary);
+}
+
+.drive-controls-hint kbd {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.drive-speedo {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  padding: 10px 16px 11px;
+  min-width: 136px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.drive-speed-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.drive-speed-val {
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.drive-speed-unit {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent-cs2);
+  text-transform: uppercase;
+}
+
+.drive-speed-meta {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
    Barra Inferior Principal
    ========================================================================== */
 .hud-bottom {

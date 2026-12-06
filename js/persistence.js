@@ -36,13 +36,15 @@
       }));
 
       return {
-        version: 2,
+        version: 3,
         seed: world.getSeed ? world.getSeed() : '',
         savedAt: Date.now(),
         money: Math.round(hud.simState.money),
         day: hud.simState.day,
         minutesOfDay: hud.simState.minutesOfDay,
         rci: { ...hud.simState.rci },
+        terrainDeltas: world.exportTerrainDeltas ? world.exportTerrainDeltas() : [],
+        natureDelta: assets && assets.exportNatureDelta ? assets.exportNatureDelta() : null,
         roads: roadList,
         facilities: facilityList,
         lots: zoningSystem.serializeLots()
@@ -56,6 +58,7 @@
       zoningSystem.clearAll();
       roadSystem.clearAll();
 
+      // 1. Restaura mapa base da seed (índices naturais idênticos)
       if (data.seed && world.regenerate) {
         world.regenerate(data.seed);
         if (assets && assets.regenerate) assets.regenerate();
@@ -64,7 +67,21 @@
         if (assets && assets.restoreAll) assets.restoreAll();
       }
 
-      // 1. Reconstrói estradas e pontes (com snap automático nos nós coincidentes)
+      // 2. Aplica edições de relevo (Terraforming) e sincroniza alturas da vegetação
+      if (Array.isArray(data.terrainDeltas) && data.terrainDeltas.length > 0 && world.applyTerrainDeltas) {
+        world.applyTerrainDeltas(data.terrainDeltas);
+        if (assets && assets.updateHeightsInRegion) {
+          const half = world.WORLD_SIZE * 0.5;
+          assets.updateHeightsInRegion(-half, half, -half, half);
+        }
+      }
+
+      // 3. Aplica árvores/pedras/arbustos removidos e plantados pelo jogador
+      if (data.natureDelta && assets && assets.applyNatureDelta) {
+        assets.applyNatureDelta(data.natureDelta);
+      }
+
+      // 4. Reconstrói estradas e pontes (com snap automático nos nós coincidentes)
       for (const r of data.roads) {
         const sA = roadSystem.findSnapPoint(r.ax, r.az);
         const sB = roadSystem.findSnapPoint(r.bx, r.bz);
@@ -115,7 +132,7 @@
       if (assets && assets.regenerate) assets.regenerate();
       zoningSystem.syncLotsWithRoads();
 
-      hud.simState.money = 50000;
+      hud.simState.money = 100000;
       hud.simState.netPerMin = 0;
       hud.simState.population = 0;
       hud.simState.day = 1;

@@ -868,6 +868,77 @@
       }
     }
 
+    function exportNatureDelta() {
+      const removed = [];
+      const planted = [];
+      const r2 = (n) => Math.round(n * 100) / 100;
+
+      for (let bIdx = 0; bIdx < instancedBuckets.length; bIdx++) {
+        const bucket = instancedBuckets[bIdx];
+        const remIds = [];
+        for (let i = 0; i < bucket.initialCount; i++) {
+          if (bucket.list[i] && bucket.list[i].removed) {
+            remIds.push(i);
+          }
+        }
+        if (remIds.length > 0) {
+          removed.push([bIdx, ...remIds]);
+        }
+        for (let i = 0; i < bucket.list.length; i++) {
+          const t = bucket.list[i];
+          if (t && t.planted && !t.removed) {
+            planted.push([bIdx, r2(t.x), r2(t.z), r2(t.sx), r2(t.sy), r2(t.sz), r2(t.rotY)]);
+          }
+        }
+      }
+      return { removed, planted };
+    }
+
+    function applyNatureDelta(delta) {
+      if (!delta) return;
+      if (Array.isArray(delta.removed)) {
+        for (const entry of delta.removed) {
+          if (!Array.isArray(entry) || entry.length < 2) continue;
+          const bucket = instancedBuckets[entry[0]];
+          if (!bucket) continue;
+          let changed = false;
+          for (let k = 1; k < entry.length; k++) {
+            const idx = entry[k];
+            if (idx >= 0 && idx < bucket.list.length && !bucket.list[idx].removed) {
+              bucket.list[idx].removed = true;
+              bucket.mesh.setMatrixAt(idx, zeroMatrix);
+              changed = true;
+            }
+          }
+          if (changed) bucket.mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+      if (Array.isArray(delta.planted)) {
+        for (const p of delta.planted) {
+          if (!Array.isArray(p) || p.length < 7) continue;
+          const bucket = instancedBuckets[p[0]];
+          if (!bucket) continue;
+          const x = p[1];
+          const z = p[2];
+          const h = world.getTerrainHeight(x, z);
+          const yOffset = bucket.kind === 'shrub' ? 0.05 : 0.08;
+          addInstanceToBucket(bucket, {
+            x,
+            y: h - yOffset,
+            z,
+            sx: p[3],
+            sy: p[4],
+            sz: p[5],
+            rotY: p[6],
+            tiltX: 0,
+            tiltZ: 0,
+            color: new THREE.Color(0xffffff),
+            planted: true
+          });
+        }
+      }
+    }
+
     return {
       assetsGroup,
       clearAlongSegment,
@@ -877,6 +948,8 @@
       plantRocksShrubsAt,
       updateHeightsInRegion,
       removeNearestProp,
+      exportNatureDelta,
+      applyNatureDelta,
       regenerate: populateFromSeed,
       counts
     };

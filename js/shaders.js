@@ -405,7 +405,7 @@
           float waveAmp = smoothstep(0.05, 1.8, depth) * 0.07;
 
           vec2 flow = normalize(aFlowDir + vec2(0.0001));
-          float flowCoord = dot(pos.xz, flow);
+          float flowCoord = pos.z * 0.92 + pos.x * 0.38;
           float offset = (sin(flowCoord * 0.55 - uTime * 1.65 + pos.x * 0.18) * 0.6 +
                           cos(pos.x * 0.42 - pos.z * 0.37 + uTime * 1.25) * 0.4) * waveAmp;
           pos.y += offset;
@@ -444,17 +444,18 @@
           vec3 V = viewVec / max(viewDist, 0.0001);
           vec3 L = normalize(uSunDirection);
 
-          // Duas camadas de ondas usando a textura procedural (custo mínimo de GPU)
-          vec2 uvA = vWorldPos.xz * 0.022 - vFlowDir * (uTime * 0.026);
-          vec2 uvB = vWorldPos.xz * 0.051 - vFlowDir * (uTime * 0.042) + vec2(0.29, -0.17);
+          // Duas camadas contínuas de ondas sem emendas em junções de rios, lagos, baías e mares
+          vec2 uvA = vWorldPos.xz * 0.022 - vec2(0.16, 0.98) * (uTime * 0.022);
+          vec2 uvB = vWorldPos.xz * 0.051 - vec2(-0.24, 0.92) * (uTime * 0.032) + vec2(0.29, -0.17);
           vec4 sA = texture2D(uNoiseTex, uvA);
           vec4 sB = texture2D(uNoiseTex, uvB);
 
           float distAtten = 1.0 / (1.0 + viewDist * 0.009);
           float normalStrength = 0.28 * smoothstep(0.02, 0.65, waterDepth) * distAtten;
-          float ripple = cos(dot(vWorldPos.xz, vFlowDir) * 1.15 - uTime * 2.1) * 0.22;
+          float r1 = cos(vWorldPos.z * 0.95 + vWorldPos.x * 0.35 - uTime * 1.85) * 0.14;
+          float r2 = sin(vWorldPos.x * 0.85 - vWorldPos.z * 0.45 + uTime * 1.45) * 0.12;
 
-          vec2 slopeXZ = ((sA.rg - 0.5) * 1.25 + (sB.gb - 0.5) * 0.95 + vFlowDir * ripple) * normalStrength;
+          vec2 slopeXZ = ((sA.rg - 0.5) * 1.25 + (sB.gb - 0.5) * 0.95 + vec2(r2, r1)) * normalStrength;
           vec3 N = normalize(vec3(slopeXZ.x, 1.0, slopeXZ.y));
 
           // Profundidade óptica realista

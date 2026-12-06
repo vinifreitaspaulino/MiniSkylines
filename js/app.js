@@ -103,8 +103,12 @@
     requestShadowUpdate();
     if (loaderFill) loaderFill.style.width = '92%';
 
-    // 5. Câmera Fluida Estilo Construtor de Cidades
+    // 5. Câmera Fluida Estilo Construtor de Cidades + Modo Dirigir
     const camCtrl = window.MiniSkylines.Camera.createCityCamera(THREE, renderer.domElement, world);
+    const driveSystem = window.MiniSkylines.Drive
+      ? window.MiniSkylines.Drive.createDriveMode(THREE, world, roadSystem, renderer.domElement, camCtrl.camera)
+      : null;
+    if (driveSystem) scene.add(driveSystem.driveGroup);
 
     // 6. Estado Interativo de Construção & Demolição
     let manualGrid = false;
@@ -247,6 +251,7 @@
       zoningSystem.setNightFactor(nf);
       servicesSystem.setNightFactor(nf);
       trafficSystem.setNightFactor(nf);
+      if (driveSystem) driveSystem.setNightFactor(nf);
       if (hud && hud.setTimePhaseLabel) hud.setTimePhaseLabel(info.phaseLabel);
     }
 
@@ -321,6 +326,27 @@
         camCtrl.resetView();
         raycastDirty = true;
         hud.showToast(`Novo mapa • ${res.archetypeName} • Seed: ${res.seed} (${res.buildablePct}% edificável)`);
+      },
+      onEnterDriveMode: () => {
+        if (!driveSystem) return;
+        resetActiveSubAction(true);
+        hud.closeCategory();
+        camCtrl.setEnabled(false);
+        hud.setDriveMode(true);
+        driveSystem.enter(camCtrl.state.curX, camCtrl.state.curZ);
+        requestShadowUpdate();
+      },
+      onExitDriveMode: () => {
+        if (!driveSystem) return;
+        const pos = driveSystem.exit();
+        hud.setDriveMode(false);
+        camCtrl.setEnabled(true);
+        camCtrl.state.targetX = pos.x;
+        camCtrl.state.targetZ = pos.z;
+        requestShadowUpdate();
+      },
+      onToggleDriveCam: () => {
+        if (driveSystem) driveSystem.toggleCameraView();
       },
       onEnterPhotoMode: () => {
         resetActiveSubAction(true);
@@ -943,6 +969,7 @@
       services: servicesSystem,
       zoning: zoningSystem,
       traffic: trafficSystem,
+      drive: driveSystem,
       persistence,
       camera: camCtrl,
       hud,
@@ -984,7 +1011,12 @@
       sharedUniforms.uGridMix.value +=
         (targetGridMix - sharedUniforms.uGridMix.value) * (1.0 - Math.exp(-9.0 * dt));
 
-      camCtrl.update(dt);
+      if (driveSystem && driveSystem.isActive()) {
+        const tel = driveSystem.update(dt);
+        hud.updateDriveTelemetry(tel);
+      } else {
+        camCtrl.update(dt);
+      }
       hud.updateSimulation(dt);
       if (hud.simState.speed > 0) {
         syncDayNightLighting(hud.simState.minutesOfDay / 60, false);

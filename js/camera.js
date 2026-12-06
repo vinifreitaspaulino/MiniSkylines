@@ -59,6 +59,17 @@
     };
 
     const keys = new Set();
+    let enabled = true;
+
+    function setEnabled(val) {
+      enabled = Boolean(val);
+      if (!enabled) {
+        keys.clear();
+        pointer.isRotating = false;
+        pointer.isPanning = false;
+        domElement.style.cursor = '';
+      }
+    }
 
     function resetView() {
       const rx = world.getRiverData ? world.getRiverData(-6).centerX : INITIAL_VIEW.targetX;
@@ -73,6 +84,7 @@
     domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
     domElement.addEventListener('mousedown', (e) => {
+      if (!enabled) return;
       if (e.button === 2) {
         pointer.isRotating = true;
         pointer.lastX = e.clientX;
@@ -127,6 +139,7 @@
     domElement.addEventListener(
       'wheel',
       (e) => {
+        if (!enabled) return;
         e.preventDefault();
         const zoomFactor = Math.exp(e.deltaY * 0.00105);
         state.distance = clamp(state.distance * zoomFactor, limits.minDist, limits.maxDist);
@@ -135,6 +148,7 @@
     );
 
     window.addEventListener('keydown', (e) => {
+      if (!enabled) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
       keys.add(e.code);
       if (e.code === 'Home') resetView();
@@ -225,6 +239,7 @@
       state,
       pointer,
       update,
+      setEnabled,
       resetView,
       onResize
     };

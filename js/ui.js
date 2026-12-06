@@ -181,7 +181,7 @@
 
   function createHUD(callbacks) {
     const simState = {
-      money: 50000,
+      money: 100000,
       netPerMin: 0,
       population: 0,
       speed: 1,
@@ -256,10 +256,16 @@
     const btnSave = document.getElementById('btn-save');
     const btnLoad = document.getElementById('btn-load');
     const btnExample = document.getElementById('btn-example');
+    const btnDrive = document.getElementById('btn-drive');
     const btnPhoto = document.getElementById('btn-photo');
     const btnPhotoSnap = document.getElementById('btn-photo-snap');
     const btnPhotoExit = document.getElementById('btn-photo-exit');
     const photoExitBar = document.getElementById('photo-exit-bar');
+    const driveHud = document.getElementById('drive-hud');
+    const btnDriveCam = document.getElementById('btn-drive-cam');
+    const btnDriveExit = document.getElementById('btn-drive-exit');
+    const driveSpeedVal = document.getElementById('drive-speed-val');
+    const driveCamLabel = document.getElementById('drive-cam-label');
     const seedValueEl = document.getElementById('seed-value');
     const btnCopySeed = document.getElementById('btn-copy-seed');
     const newMapModal = document.getElementById('newmap-modal');
@@ -272,6 +278,7 @@
     const hudToast = document.getElementById('hud-toast');
     let toastTimer = null;
     let photoModeActive = false;
+    let driveModeActive = false;
     let currentSeedText = '';
     let newMapModalOpen = false;
 
@@ -313,12 +320,29 @@
 
     function setPhotoMode(active) {
       photoModeActive = Boolean(active);
-      if (hudRoot) hudRoot.classList.toggle('photo-hidden', photoModeActive);
+      if (hudRoot) hudRoot.classList.toggle('photo-hidden', photoModeActive || driveModeActive);
       if (photoExitBar) photoExitBar.classList.toggle('hidden', !photoModeActive);
       if (photoModeActive) {
         closeCategory();
         toggleBudgetPanel(false);
       }
+    }
+
+    function setDriveMode(active) {
+      driveModeActive = Boolean(active);
+      if (hudRoot) hudRoot.classList.toggle('photo-hidden', driveModeActive || photoModeActive);
+      if (driveHud) driveHud.classList.toggle('hidden', !driveModeActive);
+      if (driveModeActive) {
+        closeCategory();
+        toggleBudgetPanel(false);
+        openNewMapModal(false);
+      }
+    }
+
+    function updateDriveTelemetry(tel) {
+      if (!tel) return;
+      if (driveSpeedVal) driveSpeedVal.textContent = String(tel.speedKmh || 0);
+      if (driveCamLabel) driveCamLabel.textContent = tel.camLabel || 'Câmera: 3ª Pessoa';
     }
 
     function setTimePhaseLabel(label) {
@@ -688,6 +712,9 @@
     if (btnSave) btnSave.addEventListener('click', () => callbacks.onSaveCity && callbacks.onSaveCity());
     if (btnLoad) btnLoad.addEventListener('click', () => callbacks.onLoadCity && callbacks.onLoadCity());
     if (btnExample) btnExample.addEventListener('click', () => callbacks.onLoadExample && callbacks.onLoadExample());
+    if (btnDrive) btnDrive.addEventListener('click', () => callbacks.onEnterDriveMode && callbacks.onEnterDriveMode());
+    if (btnDriveCam) btnDriveCam.addEventListener('click', () => callbacks.onToggleDriveCam && callbacks.onToggleDriveCam());
+    if (btnDriveExit) btnDriveExit.addEventListener('click', () => callbacks.onExitDriveMode && callbacks.onExitDriveMode());
     if (btnPhoto) btnPhoto.addEventListener('click', () => callbacks.onEnterPhotoMode && callbacks.onEnterPhotoMode());
     if (btnPhotoSnap) btnPhotoSnap.addEventListener('click', () => callbacks.onCapturePhoto && callbacks.onCapturePhoto());
     if (btnPhotoExit) btnPhotoExit.addEventListener('click', () => setPhotoMode(false));
@@ -705,7 +732,14 @@
 
     // Atalhos rápidos de teclado estilo Cities: Skylines II
     window.addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+
+      if (driveModeActive) {
+        if (e.code === 'Escape' && callbacks.onExitDriveMode) {
+          callbacks.onExitDriveMode();
+        }
+        return;
+      }
 
       if (e.code === 'Escape') {
         if (newMapModalOpen) {
@@ -720,6 +754,8 @@
           return;
         }
         closeCategory();
+      } else if (e.code === 'KeyF') {
+        if (callbacks.onEnterDriveMode) callbacks.onEnterDriveMode();
       } else if (e.code === 'KeyP') {
         if (photoModeActive) setPhotoMode(false);
         else if (callbacks.onEnterPhotoMode) callbacks.onEnterPhotoMode();
@@ -794,6 +830,8 @@
       setSeedLabel,
       openNewMapModal,
       setPhotoMode,
+      setDriveMode,
+      updateDriveTelemetry,
       setTimePhaseLabel,
       renderStats,
       renderClock

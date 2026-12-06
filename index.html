@@ -61,6 +61,14 @@
           <span class="pill-sep"></span>
           <button type="button" class="pill-action-btn accent" id="btn-example" title="Carregar Cidade Exemplo pronta nos dois lados do rio">Cidade Exemplo</button>
         </div>
+        <button class="glass-icon-btn" id="btn-drive" title="Modo Dirigir: pilote um carro pela cidade (F)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path>
+            <circle cx="7.5" cy="17.5" r="1.5"></circle>
+            <circle cx="16.5" cy="17.5" r="1.5"></circle>
+            <path d="M5 12h14"></path>
+          </svg>
+        </button>
         <button class="glass-icon-btn" id="btn-photo" title="Modo Foto: oculta HUD e salva PNG em alta resolução (P)">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
@@ -192,7 +200,7 @@
             </svg>
           </button>
         </div>
-        <p class="newmap-warning">A cidade atual (estradas, prédios, serviços e veículos) será apagada e o orçamento volta para $50.000.</p>
+        <p class="newmap-warning">A cidade atual (estradas, prédios, serviços e veículos) será apagada e o orçamento volta para $100.000.</p>
         <button type="button" class="newmap-generate-btn" id="newmap-generate">Gerar Mapa</button>
       </div>
     </div>
@@ -327,12 +335,12 @@
         </button>
       </nav>
 
-      <!-- Bloco Direito: Tesouro ($50.000 clicável) & População -->
+      <!-- Bloco Direito: Tesouro ($100.000 clicável) & População -->
       <div class="hud-cluster glass-panel status-right">
         <button type="button" class="stat-metric stat-budget-btn" id="btn-budget" title="Clique para abrir o painel de receitas e despesas">
           <span class="stat-caption">TESOURO ▾</span>
           <div class="stat-value-row">
-            <span class="stat-value money-value" id="stat-money">$50.000</span>
+            <span class="stat-value money-value" id="stat-money">$100.000</span>
             <span class="stat-delta neutral" id="stat-delta">$0/min</span>
           </div>
         </button>
@@ -364,6 +372,27 @@
     <button type="button" class="pill-action-btn" id="btn-photo-exit">Sair (Esc)</button>
   </div>
 
+  <!-- Interface Minimalista do Modo Dirigir (fora do HUD oculto) -->
+  <div class="drive-hud hidden" id="drive-hud">
+    <div class="drive-top-bar glass-pill">
+      <span class="drive-badge">Modo Dirigir</span>
+      <span class="pill-sep"></span>
+      <span class="drive-controls-hint"><kbd>WASD</kbd> Dirigir • <kbd>Shift</kbd> Turbo • <kbd>Espaço</kbd> Freio de Mão • <kbd>C</kbd> Câmera • <kbd>V</kbd> Cor • <kbd>R</kbd> Estrada</span>
+      <span class="pill-sep"></span>
+      <button type="button" class="pill-action-btn accent" id="btn-drive-cam">Câmera (C)</button>
+      <span class="pill-sep"></span>
+      <button type="button" class="pill-action-btn" id="btn-drive-exit">Sair (Esc)</button>
+    </div>
+
+    <div class="drive-speedo glass-panel">
+      <div class="drive-speed-row">
+        <span class="drive-speed-val" id="drive-speed-val">0</span>
+        <span class="drive-speed-unit">km/h</span>
+      </div>
+      <div class="drive-speed-meta" id="drive-cam-label">Câmera: 3ª Pessoa</div>
+    </div>
+  </div>
+
   <!-- Módulos procedurais puros (compatíveis com file:// e servidores HTTP) -->
   <script src="js/noise.js"></script>
   <script src="js/shaders.js"></script>
@@ -374,6 +403,7 @@
   <script src="js/buildings.js"></script>
   <script src="js/zoning.js"></script>
   <script src="js/traffic.js"></script>
+  <script src="js/drive.js"></script>
   <script src="js/persistence.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/ui.js"></script>

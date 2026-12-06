@@ -634,6 +634,39 @@
       syncWaterBedRegion(-halfWorld, halfWorld, -halfWorld, halfWorld);
     }
 
+    // Exporta apenas vértices alterados em relação à seed original (delta esparso em centímetros)
+    function exportTerrainDeltas() {
+      const deltas = [];
+      for (let i = 0; i < vertexCount; i++) {
+        const dhCm = Math.round((heightGrid[i] - originalHeightGrid[i]) * 100);
+        if (Math.abs(dhCm) >= 2) {
+          deltas.push(i, dhCm);
+        }
+      }
+      return deltas;
+    }
+
+    function applyTerrainDeltas(deltas) {
+      if (!Array.isArray(deltas) || deltas.length < 2) return false;
+      let changed = false;
+      for (let k = 0; k < deltas.length - 1; k += 2) {
+        const idx = deltas[k];
+        if (idx < 0 || idx >= vertexCount) continue;
+        const newH = clamp(originalHeightGrid[idx] + deltas[k + 1] * 0.01, -6.5, 85.0);
+        heightGrid[idx] = newH;
+        posAttr.setY(idx, newH);
+        changed = true;
+      }
+      if (changed) {
+        posAttr.needsUpdate = true;
+        computeAllAO();
+        if (terrainGeo.attributes.aAO) terrainGeo.attributes.aAO.needsUpdate = true;
+        terrainGeo.computeVertexNormals();
+        syncWaterBedRegion(-halfWorld, halfWorld, -halfWorld, halfWorld);
+      }
+      return changed;
+    }
+
     computeAllAO();
 
     terrainGeo.setAttribute('aRiverDist', new THREE.BufferAttribute(riverDistArray, 1));
@@ -986,20 +1019,14 @@
     const waterCell = WORLD_SIZE / waterSegs;
 
     function fillWaterFlowAndBed() {
-      const bf = gen.bayFeature;
       for (let i = 0; i < wPos.count; i++) {
         const worldX = wPos.getX(i);
         const z = wPos.getZ(i);
         wPos.setY(i, WATER_LEVEL);
         const river = getRiverData(z);
         bedHeightArr[i] = getTerrainHeight(worldX, z);
-
-        let calm = Math.abs(worldX - river.centerX) > river.halfWidth * 1.25;
-        if (!calm && gen.coast && getCoastSignedDist(worldX, z) > -4.0) calm = true;
-        if (!calm && bf && Math.hypot(worldX - bf.x, z - bf.z) < bf.outerR * 0.95) calm = true;
-
-        flowDirArr[i * 2] = calm ? 0.14 : river.flowX;
-        flowDirArr[i * 2 + 1] = calm ? 0.10 : river.flowZ;
+        flowDirArr[i * 2] = river.flowX;
+        flowDirArr[i * 2 + 1] = river.flowZ;
       }
     }
     fillWaterFlowAndBed();
@@ -1350,6 +1377,8 @@
       applyTerraformBrush,
       syncWaterBedRegion,
       resetTerrainHeights,
+      exportTerrainDeltas,
+      applyTerrainDeltas,
       regenerate,
       getSeed: () => currentSeed,
       getSeedHash: () => currentSeedHash,
