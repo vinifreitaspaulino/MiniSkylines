@@ -361,6 +361,37 @@
       camera.lookAt(state.curX, state.curY + 0.6, state.curZ);
     }
 
+    function applyGamepadInput(panX, panY, lookX, lookY, zoomDelta, dt) {
+      if (!enabled) return;
+      const stepDt = Math.min(dt, 0.05);
+
+      if (panX !== 0 || panY !== 0) {
+        const speed = (28 + state.curDist * 0.64) * stepDt;
+        const forwardX = -Math.sin(state.curYaw);
+        const forwardZ = -Math.cos(state.curYaw);
+        const rightX = Math.cos(state.curYaw);
+        const rightZ = -Math.sin(state.curYaw);
+        const moveForward = -panY;
+        const moveRight = panX;
+
+        state.targetX += (forwardX * moveForward + rightX * moveRight) * speed;
+        state.targetZ += (forwardZ * moveForward + rightZ * moveRight) * speed;
+        state.targetX = clamp(state.targetX, -limits.panBound, limits.panBound);
+        state.targetZ = clamp(state.targetZ, -limits.panBound, limits.panBound);
+      }
+
+      if (lookX !== 0) {
+        state.yaw -= lookX * 2.05 * stepDt;
+      }
+      if (lookY !== 0) {
+        state.pitch = clamp(state.pitch + lookY * 1.45 * stepDt, limits.minPitch, limits.maxPitch);
+      }
+      if (zoomDelta !== 0) {
+        const factor = Math.exp(zoomDelta * 1.75 * stepDt);
+        state.distance = clamp(state.distance * factor, limits.minDist, limits.maxDist);
+      }
+    }
+
     function onResize() {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -376,6 +407,7 @@
       update,
       setEnabled,
       setSingleTouchPan,
+      applyGamepadInput,
       resetView,
       onResize
     };

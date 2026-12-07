@@ -336,6 +336,20 @@
 
     let persistence = null;
 
+    function exitDriveMode() {
+      if (!driveSystem || !driveSystem.isActive()) return;
+      const pos = driveSystem.exit();
+      hud.setDriveMode(false);
+      camCtrl.setEnabled(true);
+      camCtrl.state.targetX = pos.x;
+      camCtrl.state.targetZ = pos.z;
+      if (audio) {
+        audio.updateDriveAudio(false, null);
+        audio.playUiClick();
+      }
+      requestShadowUpdate();
+    }
+
     const hud = window.MiniSkylines.UI.createHUD({
       onUiClick: () => {
         if (audio) audio.playUiClick();
@@ -505,17 +519,7 @@
         requestShadowUpdate();
       },
       onExitDriveMode: () => {
-        if (!driveSystem) return;
-        const pos = driveSystem.exit();
-        hud.setDriveMode(false);
-        camCtrl.setEnabled(true);
-        camCtrl.state.targetX = pos.x;
-        camCtrl.state.targetZ = pos.z;
-        if (audio) {
-          audio.updateDriveAudio(false, null);
-          audio.playUiClick();
-        }
-        requestShadowUpdate();
+        exitDriveMode();
       },
       onToggleDriveCam: () => {
         if (driveSystem) driveSystem.toggleCameraView();
@@ -1300,11 +1304,37 @@
       cancelPendingSingleTouch();
     });
 
+    let gamepadCtrl = null;
+
+    function setCenterScreenPointer() {
+      mouseNDC.set(0, 0);
+      pointerScreen.x = window.innerWidth * 0.5;
+      pointerScreen.y = window.innerHeight * 0.5;
+      pointerInside = true;
+    }
+
+    function syncGamepadCrosshairState() {
+      if (!gamepadCtrl || !gamepadCtrl.isActive()) return;
+      const hideCrosshair = Boolean(
+        (driveSystem && driveSystem.isActive()) ||
+        (hud.isPhotoModeActive && hud.isPhotoModeActive()) ||
+        (hud.hasOpenModal && hud.hasOpenModal()) ||
+        (hud.isTopBarFocusActive && hud.isTopBarFocusActive())
+      );
+      document.body.classList.toggle('gamepad-hide-crosshair', hideCrosshair);
+      document.body.classList.toggle(
+        'gamepad-demolish',
+        Boolean(activeToolConfig && activeToolConfig.category === 'demolish')
+      );
+    }
+
     renderer.domElement.addEventListener('mousemove', (e) => {
+      if (gamepadCtrl && gamepadCtrl.isActive()) return;
       updatePointerNDC(e.clientX, e.clientY);
     });
 
     renderer.domElement.addEventListener('mouseleave', () => {
+      if (gamepadCtrl && gamepadCtrl.isActive()) return;
       pointerInside = false;
       sharedUniforms.uCursorActive.value = 0.0;
       hud.setBuildTooltip(null);
@@ -1386,6 +1416,192 @@
       if (loadingOverlay) loadingOverlay.classList.add('fade-out');
     });
 
+    if (window.MiniSkylines.Gamepad) {
+      gamepadCtrl = window.MiniSkylines.Gamepad.createGamepadController({
+        isDriveModeActive: () => Boolean(driveSystem && driveSystem.isActive()),
+        isPhotoModeActive: () => Boolean(hud.isPhotoModeActive && hud.isPhotoModeActive()),
+        isModalOpen: () => Boolean(hud.hasOpenModal && hud.hasOpenModal()),
+        isUiFocusActive: () => Boolean(hud.isTopBarFocusActive && hud.isTopBarFocusActive()),
+        onConnected: () => {
+          hud.showToast('Controle conectado — Mira Central ativa');
+        },
+        onDisconnected: () => {
+          hud.setTopBarFocus(false);
+          hud.clearGamepadFocus();
+          document.body.classList.remove('gamepad-hide-crosshair', 'gamepad-demolish');
+          hud.showToast('Controle desconectado — Modo Mouse/Teclado');
+        },
+        onModeChange: (active) => {
+          if (active) {
+            setCenterScreenPointer();
+            syncGamepadCrosshairState();
+            raycastDirty = true;
+            if (hud.hasOpenModal && hud.hasOpenModal()) hud.syncModalGamepadFocus();
+            if (activeToolConfig) refreshToolHover();
+          } else {
+            hud.setTopBarFocus(false);
+            hud.clearGamepadFocus();
+            document.body.classList.remove('gamepad-hide-crosshair', 'gamepad-demolish');
+            if (driveSystem && driveSystem.isActive()) {
+              driveSystem.setVirtualControl('forward', false);
+              driveSystem.setVirtualControl('backward', false);
+              driveSystem.setVirtualControl('left', false);
+              driveSystem.setVirtualControl('right', false);
+              driveSystem.setVirtualControl('turbo', false);
+              driveSystem.setVirtualControl('handbrake', false);
+            }
+          }
+        },
+        onCameraInput: (panX, panY, lookX, lookY, zoomDelta, dt) => {
+          camCtrl.applyGamepadInput(panX, panY, lookX, lookY, zoomDelta, dt);
+        },
+        onPhotoSnap: () => {
+          captureHighResPhoto();
+        },
+        onUiNavigate: (dir) => {
+          hud.navigateGamepadUi(dir);
+        },
+        onUiConfirm: () => {
+          hud.confirmGamepadUi();
+        },
+        onConfirmDown: () => {
+          if (!activeToolConfig) return;
+          setCenterScreenPointer();
+          refreshToolHover();
+          beginPrimaryAction(pointerScreen.x, pointerScreen.y);
+        },
+        onConfirmUp: () => {
+          if (!pointerScreen.isLeftDown) return;
+          pointerScreen.isLeftDown = false;
+          finishLandscapeStroke();
+          if (
+            activeToolConfig &&
+            activeToolConfig.category !== 'zoning' &&
+            activeToolConfig.category !== 'landscaping'
+          ) {
+            setCenterScreenPointer();
+            refreshToolHover();
+            executePrimaryClickAction();
+          }
+        },
+        onCancel: () => {
+          if (driveSystem && driveSystem.isActive()) {
+            exitDriveMode();
+            return;
+          }
+          if (hud.isPhotoModeActive && hud.isPhotoModeActive()) {
+            hud.setPhotoMode(false);
+            return;
+          }
+          if (hud.closeTopModal && hud.closeTopModal()) {
+            return;
+          }
+          if (hud.isTopBarFocusActive && hud.isTopBarFocusActive()) {
+            hud.setTopBarFocus(false);
+            if (audio) audio.playUiClick();
+            return;
+          }
+          if (roadStartSnap || roadCurveCtrl) {
+            roadStartSnap = null;
+            roadCurveCtrl = null;
+            currentProposal = null;
+            roadSystem.clearPreview();
+            hud.setBuildTooltip(null);
+            if (audio) audio.playUiClick();
+            return;
+          }
+          if (activeToolConfig) {
+            hud.closeCategory();
+          }
+        },
+        onDemolishShortcut: () => {
+          hud.triggerDemolishShortcut();
+          setCenterScreenPointer();
+          raycastDirty = true;
+        },
+        onToggleBuildMenu: () => {
+          hud.toggleBuildMenu();
+          setCenterScreenPointer();
+          raycastDirty = true;
+        },
+        onCycleCategory: (dir) => {
+          hud.cycleCategory(dir);
+          setCenterScreenPointer();
+          raycastDirty = true;
+        },
+        onDpad: (dir) => {
+          if (activeToolConfig) {
+            if (dir === 'left' || dir === 'right') {
+              hud.cycleToolInCategory(dir === 'right' ? 1 : -1);
+              setCenterScreenPointer();
+              raycastDirty = true;
+              return;
+            }
+            if (activeToolConfig.category === 'roads') {
+              hud.toggleRoadMode();
+              raycastDirty = true;
+              return;
+            }
+            if (activeToolConfig.category === 'landscaping') {
+              hud.cycleBrushSize(dir === 'up' ? 1 : -1);
+              raycastDirty = true;
+              return;
+            }
+          }
+          hud.cycleSpeed(dir === 'up' || dir === 'right' ? 1 : -1);
+        },
+        onStartMenu: () => {
+          if (hud.hasOpenModal && hud.hasOpenModal()) {
+            hud.closeTopModal();
+            return;
+          }
+          const next = !(hud.isTopBarFocusActive && hud.isTopBarFocusActive());
+          hud.setTopBarFocus(next);
+          if (audio) audio.playUiClick();
+        },
+        onNewMapMenu: () => {
+          if (hud.isTopBarFocusActive && hud.isTopBarFocusActive()) {
+            hud.setTopBarFocus(false);
+          }
+          if (hud.isSavesModalOpen && hud.isSavesModalOpen()) {
+            hud.openSavesModal(false);
+          }
+          const open = !(hud.isNewMapModalOpen && hud.isNewMapModalOpen());
+          hud.openNewMapModal(open);
+          if (open) hud.syncModalGamepadFocus();
+        },
+        onToggleGrid: () => hud.toggleGrid(),
+        onResetCamera: () => camCtrl.resetView(),
+        onDriveUpdate: (d) => {
+          if (!driveSystem) return;
+          driveSystem.setVirtualControl('forward', d.forward);
+          driveSystem.setVirtualControl('backward', d.backward);
+          driveSystem.setVirtualControl('left', d.left);
+          driveSystem.setVirtualControl('right', d.right);
+          driveSystem.setVirtualControl('turbo', d.turbo);
+          driveSystem.setVirtualControl('handbrake', d.handbrake);
+          driveSystem.applyOrbitInput(d.lookX, d.lookY, d.dt);
+        },
+        onDriveToggleCam: () => {
+          if (driveSystem) driveSystem.toggleCameraView();
+        },
+        onDriveColor: () => {
+          if (driveSystem) {
+            const name = driveSystem.cycleCarColor();
+            if (audio) audio.playUiClick();
+            hud.showToast(`Cor: ${name}`);
+          }
+        },
+        onDriveReset: () => {
+          if (driveSystem) driveSystem.placeOnNearestRoadOrGround();
+        },
+        onDriveHorn: () => {
+          if (audio && audio.playCarHorn) audio.playCarHorn();
+        }
+      });
+      gamepadCtrl.start();
+    }
+
     window.MiniSkylines.instance = {
       scene,
       renderer,
@@ -1398,6 +1614,7 @@
       drive: driveSystem,
       persistence,
       camera: camCtrl,
+      gamepad: gamepadCtrl,
       hud,
       sharedUniforms,
       requestShadowUpdate,
@@ -1409,6 +1626,8 @@
     let dayNightTimer = 0;
     let prevCamX = camCtrl.camera.position.x;
     let prevCamZ = camCtrl.camera.position.z;
+    let prevCamYaw = camCtrl.state.curYaw;
+    let prevCamPitch = camCtrl.state.curPitch;
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -1474,9 +1693,18 @@
 
       const camMoved =
         Math.abs(camCtrl.camera.position.x - prevCamX) > 0.02 ||
-        Math.abs(camCtrl.camera.position.z - prevCamZ) > 0.02;
+        Math.abs(camCtrl.camera.position.z - prevCamZ) > 0.02 ||
+        Math.abs(camCtrl.state.curYaw - prevCamYaw) > 0.002 ||
+        Math.abs(camCtrl.state.curPitch - prevCamPitch) > 0.002;
       prevCamX = camCtrl.camera.position.x;
       prevCamZ = camCtrl.camera.position.z;
+      prevCamYaw = camCtrl.state.curYaw;
+      prevCamPitch = camCtrl.state.curPitch;
+
+      if (gamepadCtrl && gamepadCtrl.isActive()) {
+        syncGamepadCrosshairState();
+        setCenterScreenPointer();
+      }
 
       if (activeToolConfig && pointerInside && (raycastDirty || camMoved)) {
         raycastDirty = false;

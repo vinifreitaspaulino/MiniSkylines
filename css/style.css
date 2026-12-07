@@ -352,9 +352,16 @@ html, body {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 10px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.drawer-header > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .drawer-header h3 {
@@ -372,6 +379,11 @@ html, body {
 }
 
 .drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   background: transparent;
   border: none;
   color: var(--text-secondary);
@@ -732,8 +744,11 @@ html, body {
 .drawer-header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .brush-size-group {
@@ -2669,4 +2684,283 @@ a.glass-icon-btn {
 .confirm-btn-ok {
   flex: 1 1 0;
   min-height: 36px;
+}
+
+
+/* ==========================================================================
+   GAMEPAD API (PADRÃO XBOX) — MIRA CENTRAL & DICAS VISUAIS (MODO HÍBRIDO)
+   Ocultos por padrão; exibidos somente enquanto body.gamepad-active está ativo
+   ========================================================================== */
+.gamepad-crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 35;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
+  transition: transform 0.12s ease;
+}
+
+body.gamepad-active:not(.gamepad-hide-crosshair) .gamepad-crosshair {
+  display: flex;
+}
+
+.gp-xhair-ring {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: rgba(15, 23, 42, 0.12);
+}
+
+.gp-xhair-tick {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 1px;
+}
+
+.gp-xhair-tick.top {
+  width: 2px;
+  height: 6px;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.gp-xhair-tick.bottom {
+  width: 2px;
+  height: 6px;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.gp-xhair-tick.left {
+  width: 6px;
+  height: 2px;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.gp-xhair-tick.right {
+  width: 6px;
+  height: 2px;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.gp-xhair-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+}
+
+body.gamepad-demolish .gp-xhair-ring {
+  border-color: rgba(249, 115, 22, 0.92);
+  background: rgba(249, 115, 22, 0.12);
+}
+
+body.gamepad-demolish .gp-xhair-tick,
+body.gamepad-demolish .gp-xhair-dot {
+  background: #fb923c;
+  box-shadow: 0 0 6px rgba(249, 115, 22, 0.95);
+}
+
+/* Badges de Botões Xbox (Button Prompts) */
+.gp-prompt {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  flex-shrink: 0;
+  user-select: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+body.gamepad-active .gp-prompt {
+  display: inline-flex;
+}
+
+.gp-a {
+  background: #16a34a;
+  color: #f0fdf4;
+  border: 1px solid #4ade80;
+}
+
+.gp-b {
+  background: #dc2626;
+  color: #fef2f2;
+  border: 1px solid #f87171;
+}
+
+.gp-x {
+  background: #2563eb;
+  color: #eff6ff;
+  border: 1px solid #60a5fa;
+}
+
+.gp-y {
+  background: #ca8a04;
+  color: #fefce8;
+  border: 1px solid #facc15;
+}
+
+.gp-bumper {
+  border-radius: 5px;
+  background: rgba(30, 41, 59, 0.92);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  padding: 0 5px;
+}
+
+.pill-action-btn .gp-prompt {
+  margin-right: 5px;
+}
+
+.brush-size-label .gp-prompt {
+  margin-right: 4px;
+}
+
+.gp-dock-bumper {
+  align-self: center;
+  margin: 0 2px;
+}
+
+.dock-tab {
+  position: relative;
+}
+
+.gp-tab-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 15px;
+  height: 15px;
+  font-size: 0.55rem;
+  padding: 0 3px;
+}
+
+.gp-close-badge {
+  margin-right: 3px;
+  min-width: 15px;
+  height: 15px;
+  font-size: 0.55rem;
+}
+
+.gp-drawer-nav {
+  margin-right: 2px;
+}
+
+.gp-speed-badge {
+  margin-right: 3px;
+}
+
+/* Alternância dinâmica entre dicas de Teclado/Mouse e Controle Xbox */
+.kb-hint-content,
+.gp-hint-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gp-hint-content {
+  display: none;
+}
+
+body.gamepad-active .kb-hint-content {
+  display: none;
+}
+
+body.gamepad-active .gp-hint-content {
+  display: inline-flex;
+}
+
+.gp-hint-content .gp-prompt {
+  margin-right: 3px;
+}
+
+.gp-drive-hint {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+body.gamepad-active .drive-controls-hint {
+  display: none;
+}
+
+body.gamepad-active .gp-drive-hint {
+  display: inline-flex;
+}
+
+/* Destaque de foco do controle na Barra Superior e nos Modais */
+.gp-topbar-hint {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 0.64rem;
+}
+
+.gp-focus-bar {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  font-size: 0.74rem;
+  color: var(--text-primary);
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(11, 18, 30, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.gp-focus-bar.hidden {
+  display: none;
+}
+
+.gp-focus-label {
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.gp-focus-bar .gp-prompt {
+  margin-right: 3px;
+}
+
+.gp-focused {
+  outline: 2.5px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 0 14px rgba(56, 189, 248, 0.5) !important;
+  transform: scale(1.06);
+  position: relative;
+  z-index: 5;
+}
+
+input[type="range"].gp-focused {
+  border-radius: 999px;
 }

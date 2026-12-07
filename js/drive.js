@@ -624,6 +624,18 @@
       return getTelemetry();
     }
 
+    function applyOrbitInput(lookX, lookY, dt) {
+      if (!state.active) return;
+      const stepDt = Math.min(dt || 0.016, 0.06);
+      if (Math.abs(lookX) > 0.001 || Math.abs(lookY) > 0.001) {
+        state.isOrbiting = true;
+        state.orbitOffset -= lookX * 2.1 * stepDt;
+        state.orbitPitch = clamp(state.orbitPitch + lookY * 1.3 * stepDt, 0.08, 0.68);
+      } else if (state.isOrbiting) {
+        state.isOrbiting = false;
+      }
+    }
+
     return {
       driveGroup,
       state,
@@ -635,6 +647,7 @@
       placeOnNearestRoadOrGround,
       setNightFactor,
       setVirtualControl,
+      applyOrbitInput,
       getTelemetry,
       onStateChange: (fn) => { onStateChangeCallback = fn; },
       update

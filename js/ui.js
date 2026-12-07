@@ -826,6 +826,8 @@
       if (callbacks.onRoadModeChange) callbacks.onRoadModeChange(mode);
     }
 
+    let lastOpenedCategory = 'roads';
+
     function openCategory(categoryKey) {
       if (simState.activeCategory === categoryKey) {
         closeCategory();
@@ -835,6 +837,7 @@
       const cat = TOOL_CATEGORIES[categoryKey];
       if (!cat) return;
 
+      lastOpenedCategory = categoryKey;
       simState.activeCategory = categoryKey;
       syncBottomOffset();
 
@@ -1312,6 +1315,314 @@
       }
     }
 
+    const CATEGORY_ORDER = Object.keys(TOOL_CATEGORIES);
+    const BRUSH_ORDER = ['small', 'medium', 'large'];
+
+    function cycleCategory(dir = 1) {
+      if (!CATEGORY_ORDER.length) return;
+      if (!simState.activeCategory) {
+        openCategory(dir >= 0 ? CATEGORY_ORDER[0] : CATEGORY_ORDER[CATEGORY_ORDER.length - 1]);
+        return;
+      }
+      const idx = CATEGORY_ORDER.indexOf(simState.activeCategory);
+      const nextIdx = (idx + dir + CATEGORY_ORDER.length) % CATEGORY_ORDER.length;
+      openCategory(CATEGORY_ORDER[nextIdx]);
+    }
+
+    function cycleToolInCategory(dir = 1) {
+      const catKey = simState.activeCategory;
+      if (!catKey || !TOOL_CATEGORIES[catKey]) return false;
+      const items = TOOL_CATEGORIES[catKey].items;
+      if (!items || !items.length) return false;
+      const curIdx = simState.activeTool
+        ? items.findIndex((it) => it.id === simState.activeTool.id)
+        : 0;
+      const nextIdx = (Math.max(0, curIdx) + dir + items.length) % items.length;
+      const nextItem = items[nextIdx];
+      selectTool(catKey, nextItem);
+      if (nextItem.hoverDetail && drawerDesc) {
+        drawerDesc.textContent = nextItem.hoverDetail;
+      }
+      if (drawerItems) {
+        const card = drawerItems.querySelector(`[data-tool-id="${nextItem.id}"]`);
+        if (card && card.scrollIntoView) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        }
+      }
+      return true;
+    }
+
+    function toggleBuildMenu() {
+      if (simState.activeCategory) {
+        closeCategory();
+      } else {
+        openCategory(lastOpenedCategory || 'roads');
+      }
+    }
+
+    function triggerDemolishShortcut() {
+      openCategory('demolish');
+    }
+
+    function cycleSpeed(dir = 1) {
+      const nextSpeed = Math.max(0, Math.min(3, simState.speed + dir));
+      if (nextSpeed !== simState.speed) {
+        setSpeed(nextSpeed);
+      }
+    }
+
+    function toggleRoadMode() {
+      setRoadMode(simState.roadMode === 'curve' ? 'straight' : 'curve');
+    }
+
+    function cycleBrushSize(dir = 1) {
+      const idx = Math.max(0, BRUSH_ORDER.indexOf(simState.brushSize));
+      const nextIdx = (idx + dir + BRUSH_ORDER.length) % BRUSH_ORDER.length;
+      setBrushSize(BRUSH_ORDER[nextIdx]);
+    }
+
+    function hasOpenModal() {
+      return Boolean(
+        newMapModalOpen ||
+        savesModalOpen ||
+        tutorialModalOpen ||
+        exampleConfirmOpen ||
+        simState.budgetOpen
+      );
+    }
+
+    const gpFocusBar = document.getElementById('gp-focus-bar');
+    const gpFocusLabel = document.getElementById('gp-focus-label');
+
+    const TOP_BAR_ITEMS = [
+      { id: 'sun-slider', label: 'Horário do Dia (▲▼ ajusta)' },
+      { id: 'btn-new-map', label: 'Novo Mapa' },
+      { id: 'btn-save', label: 'Salvar Cidade' },
+      { id: 'btn-load', label: 'Carregar Cidade' },
+      { id: 'btn-example', label: 'Cidade Exemplo' },
+      { id: 'btn-drive', label: 'Modo Dirigir' },
+      { id: 'btn-photo', label: 'Modo Foto' },
+      { id: 'btn-grid', label: 'Grade Topográfica' },
+      { id: 'btn-reset-cam', label: 'Centralizar Câmera' },
+      { id: 'btn-perf', label: 'Modo Desempenho' },
+      { id: 'btn-audio', label: 'Som / Mudo' },
+      { id: 'btn-tutorial', label: 'Tutorial (Como Jogar)' },
+      { id: 'btn-github', label: 'GitHub' }
+    ];
+    const KEEP_TOPBAR_FOCUS_IDS = new Set(['btn-grid', 'btn-reset-cam', 'btn-perf', 'btn-audio']);
+
+    let topBarFocusActive = false;
+    let gpFocusedEl = null;
+    let lastTopBarId = 'btn-new-map';
+
+    function isFocusableVisible(el) {
+      return Boolean(el && !el.disabled && el.getClientRects && el.getClientRects().length > 0);
+    }
+
+    function clearGamepadFocus() {
+      if (gpFocusedEl) {
+        gpFocusedEl.classList.remove('gp-focused');
+        gpFocusedEl = null;
+      }
+      if (gpFocusBar) gpFocusBar.classList.add('hidden');
+      if (document.body) document.body.classList.remove('gamepad-topbar-focus');
+    }
+
+    function setGamepadFocusedElement(el, labelText) {
+      if (gpFocusedEl && gpFocusedEl !== el) {
+        gpFocusedEl.classList.remove('gp-focused');
+      }
+      gpFocusedEl = el || null;
+      if (gpFocusedEl) {
+        gpFocusedEl.classList.add('gp-focused');
+        if (gpFocusedEl.scrollIntoView) {
+          gpFocusedEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        }
+      }
+      if (gpFocusLabel && labelText) {
+        gpFocusLabel.textContent = labelText;
+      }
+    }
+
+    function getVisibleTopBarEntries() {
+      const list = [];
+      for (const item of TOP_BAR_ITEMS) {
+        const el = document.getElementById(item.id);
+        if (isFocusableVisible(el)) {
+          list.push({ el, item });
+        }
+      }
+      return list;
+    }
+
+    function getActiveModalElement() {
+      if (exampleConfirmOpen && exampleConfirmModal) return exampleConfirmModal;
+      if (tutorialModalOpen && tutorialModal) return tutorialModal;
+      if (savesModalOpen && savesModal) return savesModal;
+      if (newMapModalOpen && newMapModal) return newMapModal;
+      if (simState.budgetOpen && budgetPanel) return budgetPanel;
+      return null;
+    }
+
+    function getModalFocusables(modalEl) {
+      if (!modalEl) return [];
+      const nodes = Array.from(modalEl.querySelectorAll('button, select, input:not([type="hidden"])'));
+      return nodes.filter(isFocusableVisible);
+    }
+
+    function syncModalGamepadFocus() {
+      const modalEl = getActiveModalElement();
+      if (!modalEl) {
+        if (!topBarFocusActive) clearGamepadFocus();
+        return;
+      }
+      const focusables = getModalFocusables(modalEl);
+      if (!focusables.length) return;
+      if (gpFocusedEl && focusables.includes(gpFocusedEl)) return;
+      // Prioriza o botão principal do modal aberto
+      const preferred =
+        modalEl.querySelector('#example-confirm-ok, #tutorial-ok, #newmap-generate, #btn-save-new, #budget-close') ||
+        focusables[0];
+      setGamepadFocusedElement(isFocusableVisible(preferred) ? preferred : focusables[0]);
+    }
+
+    function setTopBarFocus(active) {
+      const next = Boolean(active);
+      if (!next) {
+        topBarFocusActive = false;
+        clearGamepadFocus();
+        return;
+      }
+      const entries = getVisibleTopBarEntries();
+      if (!entries.length) return;
+      topBarFocusActive = true;
+      if (document.body) document.body.classList.add('gamepad-topbar-focus');
+      if (gpFocusBar) gpFocusBar.classList.remove('hidden');
+      const found = entries.find((e) => e.item.id === lastTopBarId) || entries[0];
+      lastTopBarId = found.item.id;
+      setGamepadFocusedElement(found.el, found.item.label);
+    }
+
+    function adjustSunSliderBy(deltaHours) {
+      if (!sunSlider) return;
+      let val = Number(sunSlider.value) + deltaHours;
+      if (val < 0) val += 24;
+      if (val >= 24) val -= 24;
+      sunSlider.value = val.toFixed(2);
+      sunSlider.dispatchEvent(new Event('input', { bubbles: true }));
+      if (gpFocusLabel) {
+        const hh = Math.floor(val);
+        const mm = Math.round((val - hh) * 60);
+        gpFocusLabel.textContent = `Horário: ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} (▲▼ ajusta)`;
+      }
+    }
+
+    function navigateGamepadUi(dir) {
+      const modalEl = getActiveModalElement();
+      if (modalEl) {
+        const focusables = getModalFocusables(modalEl);
+        if (!focusables.length) return;
+        if (!gpFocusedEl || !focusables.includes(gpFocusedEl)) {
+          syncModalGamepadFocus();
+          return;
+        }
+        if (gpFocusedEl.tagName === 'SELECT' && (dir === 'left' || dir === 'right')) {
+          const step = dir === 'right' ? 1 : -1;
+          gpFocusedEl.selectedIndex =
+            (gpFocusedEl.selectedIndex + step + gpFocusedEl.options.length) % gpFocusedEl.options.length;
+          gpFocusedEl.dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        const curIdx = focusables.indexOf(gpFocusedEl);
+        const step = dir === 'right' || dir === 'down' ? 1 : -1;
+        const nextIdx = (curIdx + step + focusables.length) % focusables.length;
+        setGamepadFocusedElement(focusables[nextIdx]);
+        return;
+      }
+
+      if (!topBarFocusActive) return;
+      if (gpFocusedEl && gpFocusedEl.id === 'sun-slider' && (dir === 'up' || dir === 'down')) {
+        adjustSunSliderBy(dir === 'up' ? 0.5 : -0.5);
+        return;
+      }
+      const entries = getVisibleTopBarEntries();
+      if (!entries.length) return;
+      const curIdx = entries.findIndex((e) => e.el === gpFocusedEl);
+      const step = dir === 'right' || dir === 'down' ? 1 : -1;
+      const nextIdx = (Math.max(0, curIdx) + step + entries.length) % entries.length;
+      lastTopBarId = entries[nextIdx].item.id;
+      setGamepadFocusedElement(entries[nextIdx].el, entries[nextIdx].item.label);
+    }
+
+    function confirmGamepadUi() {
+      const modalEl = getActiveModalElement();
+      if (modalEl) {
+        syncModalGamepadFocus();
+        if (!gpFocusedEl) return;
+        if (gpFocusedEl.tagName === 'SELECT') {
+          gpFocusedEl.selectedIndex = (gpFocusedEl.selectedIndex + 1) % gpFocusedEl.options.length;
+          gpFocusedEl.dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        if (gpFocusedEl.tagName === 'INPUT') {
+          gpFocusedEl.focus();
+          return;
+        }
+        const target = gpFocusedEl;
+        target.click();
+        if (!hasOpenModal()) {
+          clearGamepadFocus();
+        } else {
+          syncModalGamepadFocus();
+        }
+        return;
+      }
+
+      if (!topBarFocusActive || !gpFocusedEl) return;
+      if (gpFocusedEl.id === 'sun-slider') {
+        adjustSunSliderBy(2.0);
+        return;
+      }
+      const target = gpFocusedEl;
+      const keepFocus = KEEP_TOPBAR_FOCUS_IDS.has(target.id);
+      if (!keepFocus) {
+        setTopBarFocus(false);
+      }
+      target.click();
+      if (hasOpenModal()) {
+        syncModalGamepadFocus();
+      }
+    }
+
+    function closeTopModal() {
+      if (exampleConfirmOpen) {
+        openExampleConfirmModal(false);
+        clearGamepadFocus();
+        return true;
+      }
+      if (tutorialModalOpen) {
+        openTutorialModal(false);
+        clearGamepadFocus();
+        return true;
+      }
+      if (savesModalOpen) {
+        openSavesModal(false);
+        clearGamepadFocus();
+        return true;
+      }
+      if (newMapModalOpen) {
+        openNewMapModal(false);
+        clearGamepadFocus();
+        return true;
+      }
+      if (simState.budgetOpen) {
+        toggleBudgetPanel(false);
+        clearGamepadFocus();
+        return true;
+      }
+      return false;
+    }
+
     renderStats();
     renderClock();
 
@@ -1324,6 +1635,25 @@
       setSpeed,
       openCategory,
       closeCategory,
+      cycleCategory,
+      cycleToolInCategory,
+      toggleBuildMenu,
+      triggerDemolishShortcut,
+      cycleSpeed,
+      toggleRoadMode,
+      cycleBrushSize,
+      hasOpenModal,
+      closeTopModal,
+      isTopBarFocusActive: () => topBarFocusActive,
+      setTopBarFocus,
+      navigateGamepadUi,
+      confirmGamepadUi,
+      syncModalGamepadFocus,
+      clearGamepadFocus,
+      isSavesModalOpen: () => savesModalOpen,
+      isNewMapModalOpen: () => newMapModalOpen,
+      isPhotoModeActive: () => photoModeActive,
+      isDriveModeActive: () => driveModeActive,
       setRoadMode,
       toggleGrid,
       updateCursorCoords,

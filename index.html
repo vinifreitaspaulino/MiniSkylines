@@ -11,6 +11,16 @@
   <!-- Canvas 3D Container -->
   <div id="viewport" aria-label="Cenário 3D MiniSkylines"></div>
 
+  <!-- Mira Central do Controle (visível apenas quando Gamepad estiver ativo) -->
+  <div id="gamepad-crosshair" class="gamepad-crosshair" aria-hidden="true">
+    <span class="gp-xhair-ring"></span>
+    <span class="gp-xhair-tick top"></span>
+    <span class="gp-xhair-tick right"></span>
+    <span class="gp-xhair-tick bottom"></span>
+    <span class="gp-xhair-tick left"></span>
+    <span class="gp-xhair-dot"></span>
+  </div>
+
   <!-- Tela de carregamento sutil -->
   <div id="loading-overlay">
     <div class="loader-card">
@@ -60,6 +70,7 @@
           <input type="range" id="sun-slider" min="0" max="23.75" value="9.5" step="0.25" aria-label="Horário do dia" />
         </div>
         <div class="hud-top-actions">
+          <span class="gp-prompt gp-bumper gp-topbar-hint" aria-hidden="true" title="Pressione Menu para navegar pelos botões superiores">Menu ☰</span>
           <div class="glass-pill action-pill-group">
             <button type="button" class="pill-action-btn accent" id="btn-new-map" title="Gerar um novo mapa procedural a partir de uma seed">Novo Mapa</button>
             <span class="pill-sep mobile-extra"></span>
@@ -140,13 +151,43 @@
     <!-- Notificação Toast discreta -->
     <div class="hud-toast glass-pill hidden" id="hud-toast" role="status"></div>
 
+    <!-- Barra de feedback quando o foco do controle está na Barra Superior -->
+    <div class="gp-focus-bar glass-pill hidden" id="gp-focus-bar" aria-live="polite">
+      <span class="gp-focus-label" id="gp-focus-label">Barra Superior</span>
+      <span class="hint-sep">•</span>
+      <span><span class="gp-prompt gp-bumper">◀▶</span> Navegar</span>
+      <span class="hint-sep">•</span>
+      <span><span class="gp-prompt gp-a">A</span> Ativar</span>
+      <span class="hint-sep">•</span>
+      <span><span class="gp-prompt gp-b">B</span> Voltar</span>
+    </div>
+
     <!-- Dica compacta de controles e coordenadas -->
     <div class="controls-hint glass-pill" id="controls-hint">
-      <span><kbd>Botão Direito</kbd> Girar</span>
-      <span class="hint-sep">•</span>
-      <span><kbd>Meio</kbd> / <kbd>WASD</kbd> Mover</span>
-      <span class="hint-sep">•</span>
-      <span><kbd>Scroll</kbd> Zoom</span>
+      <span class="kb-hint-content">
+        <span><kbd>Botão Direito</kbd> Girar</span>
+        <span class="hint-sep">•</span>
+        <span><kbd>Meio</kbd> / <kbd>WASD</kbd> Mover</span>
+        <span class="hint-sep">•</span>
+        <span><kbd>Scroll</kbd> Zoom</span>
+      </span>
+      <span class="gp-hint-content" aria-hidden="true">
+        <span><span class="gp-prompt gp-bumper">LS</span> Mover</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-bumper">RS</span> Girar</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-bumper">LT</span><span class="gp-prompt gp-bumper">RT</span> Zoom</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-a">A</span> Confirmar</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-b">B</span> Voltar</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-y">Y</span> Menu</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-x">X</span> Demolir</span>
+        <span class="hint-sep">•</span>
+        <span><span class="gp-prompt gp-bumper">Menu</span> Opções</span>
+      </span>
       <button class="hint-close" id="close-hint" title="Ocultar dica" aria-label="Ocultar dica">×</button>
     </div>
 
@@ -158,18 +199,19 @@
           <p id="drawer-desc">Selecione uma estrutura para posicionar no terreno</p>
         </div>
         <div class="drawer-header-actions">
+          <span class="gp-prompt gp-bumper gp-drawer-nav" aria-hidden="true" title="D-Pad ◀ ▶ troca a opção">◀▶</span>
           <div class="brush-size-group hidden" id="road-mode-group" role="group" aria-label="Modo de traçado da estrada">
-            <span class="brush-size-label">Traçado</span>
+            <span class="brush-size-label"><span class="gp-prompt gp-bumper" aria-hidden="true">▲▼</span>Traçado</span>
             <button type="button" class="brush-size-btn active" data-road-mode="straight" title="Estrada em linha reta">Reta</button>
             <button type="button" class="brush-size-btn" data-road-mode="curve" title="Estrada em curva Bézier (3 cliques • Atalho: C)">Curva</button>
           </div>
           <div class="brush-size-group hidden" id="brush-size-group" role="group" aria-label="Tamanho do pincel">
-            <span class="brush-size-label">Pincel</span>
+            <span class="brush-size-label"><span class="gp-prompt gp-bumper" aria-hidden="true">▲▼</span>Pincel</span>
             <button type="button" class="brush-size-btn" data-brush-size="small" title="Pincel Pequeno (8m)">Pequeno</button>
             <button type="button" class="brush-size-btn active" data-brush-size="medium" title="Pincel Médio (16m)">Médio</button>
             <button type="button" class="brush-size-btn" data-brush-size="large" title="Pincel Grande (28m)">Grande</button>
           </div>
-          <button class="drawer-close" id="drawer-close" title="Fechar painel (Esc)">×</button>
+          <button class="drawer-close" id="drawer-close" title="Fechar painel (Esc)"><span class="gp-prompt gp-b gp-close-badge" aria-hidden="true">B</span>×</button>
         </div>
       </div>
       <div class="drawer-items" id="drawer-items"></div>
@@ -389,6 +431,7 @@
             <span class="sim-state-badge" id="sim-state-badge">1x</span>
           </div>
           <div class="speed-controls" role="group" aria-label="Velocidade da simulação">
+            <span class="gp-prompt gp-bumper gp-speed-badge" aria-hidden="true" title="D-Pad altera velocidade">D-Pad</span>
             <button class="speed-btn" data-speed="0" title="Pausar (Espaço)">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
                 <rect x="6" y="5" width="4" height="14" rx="1"></rect>
@@ -428,6 +471,8 @@
 
       <!-- Bloco Central: Abas de Construção -->
       <nav class="hud-cluster glass-panel build-dock" aria-label="Ferramentas de construção">
+        <span class="gp-prompt gp-bumper gp-dock-bumper" aria-hidden="true" title="Categoria anterior (LB)">LB</span>
+        <span class="gp-prompt gp-y gp-dock-bumper" aria-hidden="true" title="Abrir/fechar menu de construção (Y)">Y</span>
         <button class="dock-tab" data-category="roads" title="Estradas (Atalho: R)">
           <span class="tab-icon">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -484,6 +529,7 @@
         <div class="v-divider"></div>
 
         <button class="dock-tab demolish-tab" data-category="demolish" title="Demolir (Atalho: B)">
+          <span class="gp-prompt gp-x gp-tab-badge" aria-hidden="true">X</span>
           <span class="tab-icon">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 17h11l3-6H8l-3 6z"></path>
@@ -494,6 +540,7 @@
           </span>
           <span class="tab-label">Demolir</span>
         </button>
+        <span class="gp-prompt gp-bumper gp-dock-bumper" aria-hidden="true" title="Próxima categoria (RB)">RB</span>
       </nav>
 
       <!-- Bloco Direito: Tesouro ($100.000 clicável) & População -->
@@ -528,9 +575,9 @@
   <div class="photo-exit-bar glass-pill hidden" id="photo-exit-bar">
     <span>Modo Foto</span>
     <span class="pill-sep"></span>
-    <button type="button" class="pill-action-btn accent" id="btn-photo-snap">Salvar PNG (HD)</button>
+    <button type="button" class="pill-action-btn accent" id="btn-photo-snap"><span class="gp-prompt gp-a" aria-hidden="true">A</span>Salvar PNG (HD)</button>
     <span class="pill-sep"></span>
-    <button type="button" class="pill-action-btn" id="btn-photo-exit">Sair (Esc)</button>
+    <button type="button" class="pill-action-btn" id="btn-photo-exit"><span class="gp-prompt gp-b" aria-hidden="true">B</span>Sair (Esc)</button>
   </div>
 
   <!-- Interface Minimalista do Modo Dirigir (fora do HUD oculto) -->
@@ -539,6 +586,7 @@
       <span class="drive-badge">Modo Dirigir</span>
       <span class="pill-sep"></span>
       <span class="drive-controls-hint"><kbd>WASD</kbd> Dirigir • <kbd>Shift</kbd> Turbo • <kbd>Espaço</kbd> Freio de Mão • <kbd>C</kbd> Câmera • <kbd>V</kbd> Cor • <kbd>R</kbd> Estrada</span>
+      <span class="gp-drive-hint" aria-hidden="true"><span class="gp-prompt gp-bumper">RT</span> Acelerar • <span class="gp-prompt gp-bumper">LT</span> Ré • <span class="gp-prompt gp-bumper">LS</span> Virar • <span class="gp-prompt gp-a">A</span> Turbo • <span class="gp-prompt gp-x">X</span> Freio • <span class="gp-prompt gp-y">Y</span> Câmera • <span class="gp-prompt gp-b">B</span> Sair</span>
       <span class="pill-sep drive-hint-sep"></span>
       <button type="button" class="pill-action-btn" id="btn-drive-color" title="Trocar cor do carro (V)">Cor</button>
       <span class="pill-sep"></span>
@@ -590,6 +638,7 @@
   <script src="js/drive.js"></script>
   <script src="js/persistence.js"></script>
   <script src="js/camera.js"></script>
+  <script src="js/gamepad.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/app.js"></script>
 
