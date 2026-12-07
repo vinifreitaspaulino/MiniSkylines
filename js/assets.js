@@ -460,25 +460,58 @@
        Montagem Otimizada em InstancedMeshes com Capacidade Extra para Paisagismo
        ---------------------------------------------------------------------- */
     let instancedBuckets = [];
+    let perfMode = false;
     const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
     const whiteColor = new THREE.Color(0xffffff);
     const sharedDummy = new THREE.Object3D();
+
+    function applyPerfLodToBucket(bucket) {
+      let dirty = false;
+      bucket.mesh.castShadow = !perfMode && bucket.defaultCastShadow;
+      for (let i = 0; i < bucket.initialCount; i++) {
+        const item = bucket.list[i];
+        if (!item || item.removed) continue;
+        if (perfMode && (i & 1) === 1) {
+          bucket.mesh.setMatrixAt(i, zeroMatrix);
+          dirty = true;
+        } else {
+          writeInstanceMatrix(bucket, i, item);
+          dirty = true;
+        }
+      }
+      bucket.mesh.count = bucket.list.length;
+      if (dirty) bucket.mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    function setPerformanceMode(enabled) {
+      const next = Boolean(enabled);
+      if (perfMode === next) return;
+      perfMode = next;
+      for (const bucket of instancedBuckets) {
+        applyPerfLodToBucket(bucket);
+      }
+    }
 
     function buildInstanced(geometry, material, list, name, castShadow = true, extraRadius = 0.8, kind = 'tree', extraCapacity = 480) {
       const capacity = Math.max(list.length + extraCapacity, extraCapacity);
       const mesh = new THREE.InstancedMesh(geometry, material, capacity);
       mesh.name = name;
-      mesh.castShadow = castShadow;
+      mesh.castShadow = !perfMode && castShadow;
       mesh.receiveShadow = true;
+      mesh.count = list.length;
 
       for (let i = 0; i < list.length; i++) {
         const t = list[i];
         t.removed = false;
-        sharedDummy.position.set(t.x, t.y, t.z);
-        sharedDummy.rotation.set(t.tiltX, t.rotY, t.tiltZ);
-        sharedDummy.scale.set(t.sx, t.sy, t.sz);
-        sharedDummy.updateMatrix();
-        mesh.setMatrixAt(i, sharedDummy.matrix);
+        if (perfMode && (i & 1) === 1) {
+          mesh.setMatrixAt(i, zeroMatrix);
+        } else {
+          sharedDummy.position.set(t.x, t.y, t.z);
+          sharedDummy.rotation.set(t.tiltX, t.rotY, t.tiltZ);
+          sharedDummy.scale.set(t.sx, t.sy, t.sz);
+          sharedDummy.updateMatrix();
+          mesh.setMatrixAt(i, sharedDummy.matrix);
+        }
         mesh.setColorAt(i, t.color);
       }
 
@@ -498,7 +531,8 @@
         extraRadius,
         kind,
         capacity,
-        initialCount: list.length
+        initialCount: list.length,
+        defaultCastShadow: castShadow
       };
       instancedBuckets.push(bucket);
       return bucket;
@@ -578,6 +612,7 @@
 
       item.removed = false;
       bucket.list[slot] = item;
+      bucket.mesh.count = bucket.list.length;
       writeInstanceMatrix(bucket, slot, item);
       bucket.mesh.instanceMatrix.needsUpdate = true;
       if (bucket.mesh.instanceColor) bucket.mesh.instanceColor.needsUpdate = true;
@@ -950,6 +985,7 @@
       removeNearestProp,
       exportNatureDelta,
       applyNatureDelta,
+      setPerformanceMode,
       regenerate: populateFromSeed,
       counts
     };

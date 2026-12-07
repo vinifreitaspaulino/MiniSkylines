@@ -1006,9 +1006,9 @@
     buildSealedBorderWalls();
 
     /* ----------------------------------------------------------------------
-       3. Malha Global da Água (Early-Z em terra firme + lagos/canais em qualquer ponto!)
+       3. Malha Global da Água (96x96 = -56% polígonos com ondas por pixel!)
        ---------------------------------------------------------------------- */
-    const waterSegs = 144;
+    const waterSegs = 96;
     const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, waterSegs, waterSegs);
     waterGeo.rotateX(-Math.PI / 2);
 
@@ -1246,6 +1246,20 @@
     const tmpHemiGnd = new THREE.Color();
     const tmpShallow = new THREE.Color();
     const tmpDeep = new THREE.Color();
+    const tmpColShallowNight = new THREE.Color(0x162936);
+    const tmpColDeepNight = new THREE.Color(0x09131e);
+    const tmpColHemiTw = new THREE.Color(0xd48e76);
+    const tmpColHemiNt = new THREE.Color(0x283e5e);
+    const tmpColGndNt = new THREE.Color(0x131822);
+    const tmpSunDir = new THREE.Vector3();
+    const tmpLightDir = new THREE.Vector3();
+    let perfMode = false;
+
+    function setPerformanceMode(enabled) {
+      perfMode = Boolean(enabled);
+      sunLight.castShadow = !perfMode;
+      terrainMesh.receiveShadow = !perfMode;
+    }
 
     // Ciclo completo de 24h (Dia / Pôr do Sol / Noite) otimizado para baixo uso de GPU!
     function updateTimeOfDay(hours, scene, forceImmediate = false) {
@@ -1258,7 +1272,7 @@
       const sunAzim = THREE.MathUtils.degToRad(lerp(-58, 128, clamp((h - 5.5) / 14.0, 0, 1)));
 
       const horizLen = Math.sqrt(Math.max(0.001, 1.0 - sunElev * sunElev));
-      const sunDir = new THREE.Vector3(
+      const sunDir = tmpSunDir.set(
         horizLen * Math.cos(sunAzim),
         sunElev,
         horizLen * Math.sin(sunAzim)
@@ -1293,24 +1307,24 @@
       waterMat.uniforms.uSkyZenith.value.copy(tmpZenith);
       waterMat.uniforms.uSkyHorizon.value.copy(tmpHorizon);
       waterMat.uniforms.uSunSpecularColor.value.copy(tmpSun);
-      tmpShallow.setHex(0x3b635e).lerp(new THREE.Color(0x162936), nightFactor);
-      tmpDeep.setHex(0x132b3a).lerp(new THREE.Color(0x09131e), nightFactor);
+      tmpShallow.setHex(0x3b635e).lerp(tmpColShallowNight, nightFactor);
+      tmpDeep.setHex(0x132b3a).lerp(tmpColDeepNight, nightFactor);
       waterMat.uniforms.uShallowColor.value.copy(tmpShallow);
       waterMat.uniforms.uDeepColor.value.copy(tmpDeep);
 
       // Luz direcional (Sol de dia/pôr do sol, Lua suave à noite)
       const lightDir =
         nightFactor > 0.72
-          ? new THREE.Vector3(-sunDir.x, Math.max(0.38, -sunDir.y + 0.35), -sunDir.z).normalize()
-          : new THREE.Vector3(sunDir.x, Math.max(0.14, sunDir.y), sunDir.z).normalize();
+          ? tmpLightDir.set(-sunDir.x, Math.max(0.38, -sunDir.y + 0.35), -sunDir.z).normalize()
+          : tmpLightDir.set(sunDir.x, Math.max(0.14, sunDir.y), sunDir.z).normalize();
 
       sunLight.position.copy(lightDir).multiplyScalar(360);
       sunLight.target.position.set(0, 0, 0);
       sunLight.color.copy(tmpSun);
       sunLight.intensity = lerp(lerp(2.65, 1.95, twilightFactor), 0.55, nightFactor);
 
-      tmpHemiSky.setHex(0x8cb4d8).lerp(new THREE.Color(0xd48e76), twilightFactor * 0.65).lerp(new THREE.Color(0x283e5e), nightFactor);
-      tmpHemiGnd.setHex(0x4d523d).lerp(new THREE.Color(0x131822), nightFactor);
+      tmpHemiSky.setHex(0x8cb4d8).lerp(tmpColHemiTw, twilightFactor * 0.65).lerp(tmpColHemiNt, nightFactor);
+      tmpHemiGnd.setHex(0x4d523d).lerp(tmpColGndNt, nightFactor);
       hemiLight.color.copy(tmpHemiSky);
       hemiLight.groundColor.copy(tmpHemiGnd);
       hemiLight.intensity = lerp(0.82, 0.34, nightFactor);
@@ -1326,14 +1340,16 @@
         scene.environmentIntensity = lerp(0.42, 0.22, nightFactor);
       }
 
-      // Atualiza shadow map SOMENTE quando o sol/lua gira >= 2.5° (economiza 98% da GPU!)
-      const angleDiff = lastShadowSunDir.dot(lightDir);
-      if (forceImmediate || angleDiff < 0.999) {
-        lastShadowSunDir.copy(lightDir);
-        renderer.shadowMap.needsUpdate = true;
+      // Atualiza shadow map SOMENTE quando o sol/lua gira >= 2.5° e sombras estão ativas
+      if (!perfMode) {
+        const angleDiff = lastShadowSunDir.dot(lightDir);
+        if (forceImmediate || angleDiff < 0.999) {
+          lastShadowSunDir.copy(lightDir);
+          renderer.shadowMap.needsUpdate = true;
+        }
       }
 
-      if (forceImmediate || Math.abs(h - lastEnvHours) >= 0.75) {
+      if (!perfMode && (forceImmediate || Math.abs(h - lastEnvHours) >= 0.75)) {
         lastEnvHours = h;
         clearTimeout(pmremTimer);
         if (forceImmediate) {
@@ -1380,8 +1396,11 @@
       exportTerrainDeltas,
       applyTerrainDeltas,
       regenerate,
+      setPerformanceMode,
       getSeed: () => currentSeed,
       getSeedHash: () => currentSeedHash,
+      getArchetype: () => (gen ? gen.archetype : 'meander'),
+      getBayFeature: () => (gen && gen.bayFeature ? { ...gen.bayFeature } : null),
       getMapStats: () => ({ seed: currentSeed, ...mapStats }),
       updateTimeOfDay,
       updateSunElevation

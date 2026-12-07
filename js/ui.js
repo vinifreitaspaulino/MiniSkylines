@@ -181,6 +181,7 @@
 
   function createHUD(callbacks) {
     const simState = {
+      cityName: 'Vale do Rio Claro',
       money: 100000,
       netPerMin: 0,
       population: 0,
@@ -277,6 +278,26 @@
     const newMapInput = document.getElementById('newmap-seed-input');
     const newMapDice = document.getElementById('newmap-dice');
     const newMapGenerate = document.getElementById('newmap-generate');
+    const cityNameBtn = document.getElementById('city-name-btn');
+    const cityNameText = document.getElementById('city-name-text');
+    const savesModal = document.getElementById('saves-modal');
+    const savesClose = document.getElementById('saves-close');
+    const saveNameInput = document.getElementById('save-name-input');
+    const btnApplyCityName = document.getElementById('btn-apply-city-name');
+    const btnSaveNew = document.getElementById('btn-save-new');
+    const btnSaveOverwrite = document.getElementById('btn-save-overwrite');
+    const savesCount = document.getElementById('saves-count');
+    const savesListEl = document.getElementById('saves-list');
+    const btnPerf = document.getElementById('btn-perf');
+    const btnAudio = document.getElementById('btn-audio');
+    const btnTutorial = document.getElementById('btn-tutorial');
+    const tutorialModal = document.getElementById('tutorial-modal');
+    const tutorialClose = document.getElementById('tutorial-close');
+    const tutorialOk = document.getElementById('tutorial-ok');
+    const exampleConfirmModal = document.getElementById('example-confirm-modal');
+    const exampleConfirmClose = document.getElementById('example-confirm-close');
+    const exampleConfirmCancel = document.getElementById('example-confirm-cancel');
+    const exampleConfirmOk = document.getElementById('example-confirm-ok');
     const hudRoot = document.getElementById('hud');
     const hudBottom = document.querySelector('.hud-bottom');
     const btnMobileMenu = document.getElementById('btn-mobile-menu');
@@ -287,7 +308,7 @@
       if (!hudRoot || !hudBottom || !hudBottom.getBoundingClientRect) return;
       const rect = hudBottom.getBoundingClientRect();
       if (rect.height <= 0) return;
-      const offset = Math.max(76, Math.ceil(window.innerHeight - rect.top + 8));
+      const offset = Math.max(48, Math.ceil(window.innerHeight - rect.top + 8));
       hudRoot.style.setProperty('--hud-bottom-offset', `${offset}px`);
     }
 
@@ -317,6 +338,214 @@
     let driveModeActive = false;
     let currentSeedText = '';
     let newMapModalOpen = false;
+    let savesModalOpen = false;
+    let tutorialModalOpen = false;
+    let exampleConfirmOpen = false;
+    const TUTORIAL_SEEN_KEY = 'miniskylines_tutorial_seen_v1';
+    let editingSaveId = null;
+    let confirmDeleteId = null;
+    let confirmDeleteTimer = null;
+    let cachedSaves = [];
+    let cachedActiveSaveId = null;
+
+    function setCityName(name) {
+      const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 36) || 'Vale do Rio Claro';
+      simState.cityName = clean;
+      if (cityNameText) cityNameText.textContent = clean;
+      if (saveNameInput && !savesModalOpen) saveNameInput.value = clean;
+    }
+
+    function formatSaveDate(ts) {
+      if (!ts) return 'Data indisponível';
+      try {
+        const d = new Date(ts);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} • ${hh}:${min}`;
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderSavesList(saves, activeId) {
+      cachedSaves = Array.isArray(saves) ? saves : [];
+      cachedActiveSaveId = activeId || null;
+
+      if (savesCount) savesCount.textContent = String(cachedSaves.length);
+      if (btnSaveOverwrite) {
+        const hasActive = Boolean(cachedActiveSaveId && cachedSaves.some((s) => s.id === cachedActiveSaveId));
+        btnSaveOverwrite.classList.toggle('hidden', !hasActive);
+      }
+      if (!savesListEl) return;
+
+      savesListEl.innerHTML = '';
+      if (cachedSaves.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'saves-empty';
+        empty.textContent = 'Nenhuma cidade salva ainda. Escolha um nome acima e clique em "Salvar Novo".';
+        savesListEl.appendChild(empty);
+        return;
+      }
+
+      cachedSaves.forEach((slot) => {
+        const isCurrent = slot.id === cachedActiveSaveId;
+        const isEditing = slot.id === editingSaveId;
+        const isConfirmDel = slot.id === confirmDeleteId;
+
+        const card = document.createElement('div');
+        card.className = 'save-slot-item' + (isCurrent ? ' active-slot' : '');
+        card.setAttribute('role', 'listitem');
+
+        const popText = (slot.population || 0).toLocaleString('pt-BR');
+        const moneyText = formatMoney(typeof slot.money === 'number' ? slot.money : 100000);
+        const dayText = `Dia ${slot.day || 1}`;
+        const dateText = formatSaveDate(slot.savedAt);
+        const seedMeta = slot.seed ? ` • ${escapeHtml(slot.seed)}` : '';
+
+        if (isEditing) {
+          card.innerHTML = `
+            <div class="save-slot-edit-row">
+              <input type="text" class="newmap-input save-inline-input" maxlength="36" value="${escapeHtml(slot.name)}" aria-label="Novo nome do save" />
+              <button type="button" class="save-act-btn primary save-inline-ok">Salvar</button>
+              <button type="button" class="save-act-btn save-inline-cancel">Cancelar</button>
+            </div>
+            <div class="save-slot-meta">${dateText} • ${popText} hab • ${moneyText} • ${dayText}${seedMeta}</div>
+          `;
+          const inp = card.querySelector('.save-inline-input');
+          const btnOk = card.querySelector('.save-inline-ok');
+          const btnCancel = card.querySelector('.save-inline-cancel');
+
+          const commitRename = () => {
+            const val = inp ? inp.value.trim() : '';
+            if (!val) {
+              showToast('Digite um nome válido.');
+              return;
+            }
+            editingSaveId = null;
+            if (callbacks.onRenameSlot) callbacks.onRenameSlot(slot.id, val);
+          };
+          if (btnOk) btnOk.addEventListener('click', commitRename);
+          if (btnCancel) {
+            btnCancel.addEventListener('click', () => {
+              editingSaveId = null;
+              renderSavesList(cachedSaves, cachedActiveSaveId);
+            });
+          }
+          if (inp) {
+            inp.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitRename();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                editingSaveId = null;
+                renderSavesList(cachedSaves, cachedActiveSaveId);
+              }
+            });
+            requestAnimationFrame(() => {
+              inp.focus();
+              inp.select();
+            });
+          }
+        } else {
+          card.innerHTML = `
+            <div class="save-slot-top">
+              <div class="save-slot-title-wrap">
+                <span class="save-slot-name">${escapeHtml(slot.name)}</span>
+                ${isCurrent ? '<span class="save-current-badge">Atual</span>' : ''}
+              </div>
+              <span class="save-slot-date">${dateText}</span>
+            </div>
+            <div class="save-slot-meta">${popText} hab • ${moneyText} • ${dayText}${seedMeta}</div>
+            <div class="save-slot-actions">
+              <button type="button" class="save-act-btn primary" data-act="load">Carregar</button>
+              <button type="button" class="save-act-btn" data-act="overwrite">Sobrescrever</button>
+              <button type="button" class="save-act-btn" data-act="rename">Renomear</button>
+              <button type="button" class="save-act-btn danger${isConfirmDel ? ' confirming' : ''}" data-act="delete">${isConfirmDel ? 'Confirmar?' : 'Excluir'}</button>
+            </div>
+          `;
+
+          card.querySelector('[data-act="load"]').addEventListener('click', () => {
+            openSavesModal(false);
+            if (callbacks.onLoadSlot) callbacks.onLoadSlot(slot.id, slot.name);
+          });
+          card.querySelector('[data-act="overwrite"]').addEventListener('click', () => {
+            const customName = saveNameInput && isCurrent ? saveNameInput.value.trim() : '';
+            if (callbacks.onOverwriteSlot) callbacks.onOverwriteSlot(slot.id, customName || slot.name);
+          });
+          card.querySelector('[data-act="rename"]').addEventListener('click', () => {
+            confirmDeleteId = null;
+            editingSaveId = slot.id;
+            renderSavesList(cachedSaves, cachedActiveSaveId);
+          });
+          card.querySelector('[data-act="delete"]').addEventListener('click', () => {
+            if (confirmDeleteId === slot.id) {
+              clearTimeout(confirmDeleteTimer);
+              confirmDeleteId = null;
+              if (callbacks.onDeleteSlot) callbacks.onDeleteSlot(slot.id, slot.name);
+            } else {
+              confirmDeleteId = slot.id;
+              clearTimeout(confirmDeleteTimer);
+              confirmDeleteTimer = setTimeout(() => {
+                if (confirmDeleteId === slot.id) {
+                  confirmDeleteId = null;
+                  renderSavesList(cachedSaves, cachedActiveSaveId);
+                }
+              }, 3200);
+              renderSavesList(cachedSaves, cachedActiveSaveId);
+            }
+          });
+        }
+
+        savesListEl.appendChild(card);
+      });
+    }
+
+    function openSavesModal(open = true, mode = 'save') {
+      savesModalOpen = Boolean(open);
+      if (!savesModal) return;
+      if (savesModalOpen) {
+        if (newMapModalOpen) openNewMapModal(false);
+        if (tutorialModalOpen) openTutorialModal(false);
+        if (exampleConfirmOpen) openExampleConfirmModal(false);
+        toggleBudgetPanel(false);
+        toggleMobileMenu(false);
+        editingSaveId = null;
+        confirmDeleteId = null;
+        if (saveNameInput) saveNameInput.value = simState.cityName || 'Vale do Rio Claro';
+        if (callbacks.onRequestSavesList) {
+          const info = callbacks.onRequestSavesList();
+          if (info) renderSavesList(info.saves, info.activeId);
+        }
+        savesModal.classList.remove('hidden');
+        if (mode === 'save' && saveNameInput) {
+          requestAnimationFrame(() => {
+            saveNameInput.focus();
+            saveNameInput.select();
+          });
+        }
+      } else {
+        savesModal.classList.add('hidden');
+        editingSaveId = null;
+        confirmDeleteId = null;
+        if (saveNameInput) saveNameInput.blur();
+        if (document.activeElement && savesModal.contains(document.activeElement)) {
+          document.activeElement.blur();
+        }
+      }
+    }
 
     function showToast(msg) {
       if (!hudToast) return;
@@ -338,11 +567,63 @@
       }
     }
 
+    function setPerfModeState(enabled) {
+      if (!btnPerf) return;
+      btnPerf.classList.toggle('active', Boolean(enabled));
+      btnPerf.setAttribute('aria-pressed', String(Boolean(enabled)));
+      btnPerf.title = enabled
+        ? 'Modo Desempenho ATIVO (clique para voltar à qualidade padrão)'
+        : 'Ativar Modo Desempenho (reduz uso de CPU/GPU para ~25% ou menos)';
+    }
+
+    function setAudioMuted(isMuted) {
+      if (!btnAudio) return;
+      btnAudio.classList.toggle('muted', Boolean(isMuted));
+      btnAudio.setAttribute('aria-pressed', String(Boolean(isMuted)));
+      btnAudio.title = isMuted ? 'Ativar som (M)' : 'Silenciar som (M)';
+    }
+
+    function openExampleConfirmModal(open = true) {
+      exampleConfirmOpen = Boolean(open);
+      if (!exampleConfirmModal) return;
+      if (exampleConfirmOpen) {
+        if (newMapModalOpen) openNewMapModal(false);
+        if (savesModalOpen) openSavesModal(false);
+        if (tutorialModalOpen) openTutorialModal(false);
+        toggleBudgetPanel(false);
+        toggleMobileMenu(false);
+        exampleConfirmModal.classList.remove('hidden');
+      } else {
+        exampleConfirmModal.classList.add('hidden');
+      }
+    }
+
+    function openTutorialModal(open = true) {
+      tutorialModalOpen = Boolean(open);
+      if (!tutorialModal) return;
+      if (tutorialModalOpen) {
+        if (newMapModalOpen) openNewMapModal(false);
+        if (savesModalOpen) openSavesModal(false);
+        if (exampleConfirmOpen) openExampleConfirmModal(false);
+        toggleBudgetPanel(false);
+        toggleMobileMenu(false);
+        tutorialModal.classList.remove('hidden');
+      } else {
+        tutorialModal.classList.add('hidden');
+        try {
+          localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+        } catch (_) {}
+      }
+    }
+
     function openNewMapModal(open = true) {
       newMapModalOpen = Boolean(open);
       if (!newMapModal) return;
       newMapModal.classList.toggle('hidden', !newMapModalOpen);
       if (newMapModalOpen) {
+        if (tutorialModalOpen) openTutorialModal(false);
+        if (savesModalOpen) openSavesModal(false);
+        if (exampleConfirmOpen) openExampleConfirmModal(false);
         if (newMapStyle) newMapStyle.value = '';
         if (newMapInput) {
           newMapInput.value = '';
@@ -361,6 +642,9 @@
       if (photoModeActive) {
         closeCategory();
         toggleBudgetPanel(false);
+        openSavesModal(false);
+        openTutorialModal(false);
+        openExampleConfirmModal(false);
       }
     }
 
@@ -372,6 +656,9 @@
         closeCategory();
         toggleBudgetPanel(false);
         openNewMapModal(false);
+        openSavesModal(false);
+        openTutorialModal(false);
+        openExampleConfirmModal(false);
       }
     }
 
@@ -405,9 +692,11 @@
       rciBarI.style.height = `${simState.rci.i}%`;
     }
 
-    function updateBudget(b) {
+    let lastBudgetData = null;
+    let lastDeltaStr = '';
+
+    function renderBudgetPanel(b) {
       if (!b || !bpIncRes) return;
-      simState.netPerMin = b.netPerMin;
       bpIncRes.textContent = `+${formatMoney(b.incomeRes)}`;
       bpIncCom.textContent = `+${formatMoney(b.incomeCom)}`;
       bpIncInd.textContent = `+${formatMoney(b.incomeInd)}`;
@@ -422,16 +711,34 @@
       const sign = b.netPerMin > 0 ? '+' : '';
       bpNetTotal.textContent = `${sign}${formatMoney(b.netPerMin)}/min`;
       bpNetTotal.style.color = b.netPerMin >= 0 ? 'var(--money-green)' : '#fda4af';
+    }
+
+    function updateBudget(b) {
+      if (!b) return;
+      lastBudgetData = b;
+      simState.netPerMin = b.netPerMin;
+
+      // Só escreve nos 13 nós DOM do painel financeiro quando ele está aberto!
+      if (simState.budgetOpen) {
+        renderBudgetPanel(b);
+      }
 
       const dSign = b.netPerMin > 0 ? '+' : '';
-      statDelta.textContent = `${dSign}${formatMoney(b.netPerMin)}/min`;
-      statDelta.classList.toggle('positive', b.netPerMin > 0);
-      statDelta.classList.toggle('negative', b.netPerMin < 0);
+      const nextDeltaStr = `${dSign}${formatMoney(b.netPerMin)}/min`;
+      if (nextDeltaStr !== lastDeltaStr) {
+        lastDeltaStr = nextDeltaStr;
+        statDelta.textContent = nextDeltaStr;
+        statDelta.classList.toggle('positive', b.netPerMin > 0);
+        statDelta.classList.toggle('negative', b.netPerMin < 0);
+      }
     }
 
     function toggleBudgetPanel(forceVal) {
       simState.budgetOpen = typeof forceVal === 'boolean' ? forceVal : !simState.budgetOpen;
-      if (simState.budgetOpen) syncBottomOffset();
+      if (simState.budgetOpen) {
+        syncBottomOffset();
+        if (lastBudgetData) renderBudgetPanel(lastBudgetData);
+      }
       if (budgetPanel) budgetPanel.classList.toggle('hidden', !simState.budgetOpen);
       if (btnBudget) btnBudget.classList.toggle('active', simState.budgetOpen);
     }
@@ -747,9 +1054,114 @@
       });
     }
 
-    if (btnSave) btnSave.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onSaveCity) callbacks.onSaveCity(); });
-    if (btnLoad) btnLoad.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onLoadCity) callbacks.onLoadCity(); });
-    if (btnExample) btnExample.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onLoadExample) callbacks.onLoadExample(); });
+    if (cityNameBtn) {
+      cityNameBtn.addEventListener('click', () => {
+        toggleMobileMenu(false);
+        openSavesModal(true, 'save');
+      });
+    }
+    if (savesClose) savesClose.addEventListener('click', () => openSavesModal(false));
+    if (savesModal) {
+      savesModal.addEventListener('click', (e) => {
+        if (e.target === savesModal) openSavesModal(false);
+      });
+    }
+    if (btnApplyCityName) {
+      btnApplyCityName.addEventListener('click', () => {
+        const val = saveNameInput ? saveNameInput.value.trim() : '';
+        if (!val) {
+          showToast('Digite um nome para a cidade.');
+          return;
+        }
+        setCityName(val);
+        if (callbacks.onRenameCurrentCity) callbacks.onRenameCurrentCity(val);
+      });
+    }
+    if (btnSaveNew) {
+      btnSaveNew.addEventListener('click', () => {
+        const val = saveNameInput ? saveNameInput.value.trim() : simState.cityName;
+        if (callbacks.onSaveNewSlot) callbacks.onSaveNewSlot(val);
+      });
+    }
+    if (btnSaveOverwrite) {
+      btnSaveOverwrite.addEventListener('click', () => {
+        if (!cachedActiveSaveId) return;
+        const val = saveNameInput ? saveNameInput.value.trim() : simState.cityName;
+        if (callbacks.onOverwriteSlot) callbacks.onOverwriteSlot(cachedActiveSaveId, val);
+      });
+    }
+    if (saveNameInput) {
+      saveNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const val = saveNameInput.value.trim() || simState.cityName;
+          if (callbacks.onSaveNewSlot) callbacks.onSaveNewSlot(val);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          openSavesModal(false);
+        }
+      });
+    }
+
+    if (btnSave) btnSave.addEventListener('click', () => { toggleMobileMenu(false); openSavesModal(true, 'save'); });
+    if (btnLoad) btnLoad.addEventListener('click', () => { toggleMobileMenu(false); openSavesModal(true, 'load'); });
+    if (btnPerf) {
+      btnPerf.addEventListener('click', () => {
+        if (callbacks.onTogglePerfMode) callbacks.onTogglePerfMode();
+      });
+    }
+    if (btnAudio) {
+      btnAudio.addEventListener('click', () => {
+        if (callbacks.onToggleMute) callbacks.onToggleMute();
+      });
+    }
+    if (btnTutorial) btnTutorial.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onUiClick) callbacks.onUiClick(); openTutorialModal(true); });
+    if (tutorialClose) tutorialClose.addEventListener('click', () => openTutorialModal(false));
+    if (tutorialOk) tutorialOk.addEventListener('click', () => openTutorialModal(false));
+    if (tutorialModal) {
+      tutorialModal.addEventListener('click', (e) => {
+        if (e.target === tutorialModal) openTutorialModal(false);
+      });
+    }
+
+    // Abre o tutorial automaticamente apenas na primeira visita (quando ainda não há saves nem flag visto)
+    if (tutorialModal && typeof localStorage !== 'undefined') {
+      try {
+        const seen = localStorage.getItem(TUTORIAL_SEEN_KEY);
+        const hasAnySave = localStorage.getItem('miniskylines_saves_index_v2') || localStorage.getItem('miniskylines_save_v1');
+        if (!seen && !hasAnySave) {
+          setTimeout(() => {
+            if (!driveModeActive && !photoModeActive && !newMapModalOpen && !savesModalOpen) {
+              openTutorialModal(true);
+            }
+          }, 700);
+        }
+      } catch (_) {}
+    }
+    if (btnExample) {
+      btnExample.addEventListener('click', () => {
+        toggleMobileMenu(false);
+        if (callbacks.onUiClick) callbacks.onUiClick();
+        if (exampleConfirmModal) {
+          openExampleConfirmModal(true);
+        } else if (callbacks.onLoadExample) {
+          callbacks.onLoadExample();
+        }
+      });
+    }
+    if (exampleConfirmClose) exampleConfirmClose.addEventListener('click', () => openExampleConfirmModal(false));
+    if (exampleConfirmCancel) exampleConfirmCancel.addEventListener('click', () => openExampleConfirmModal(false));
+    if (exampleConfirmModal) {
+      exampleConfirmModal.addEventListener('click', (e) => {
+        if (e.target === exampleConfirmModal) openExampleConfirmModal(false);
+      });
+    }
+    if (exampleConfirmOk) {
+      exampleConfirmOk.addEventListener('click', () => {
+        openExampleConfirmModal(false);
+        if (callbacks.onLoadExample) callbacks.onLoadExample();
+      });
+    }
     if (btnDrive) btnDrive.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onEnterDriveMode) callbacks.onEnterDriveMode(); });
     if (btnDriveColor) btnDriveColor.addEventListener('click', () => callbacks.onDriveColor && callbacks.onDriveColor());
     if (btnDriveReset) btnDriveReset.addEventListener('click', () => callbacks.onDriveReset && callbacks.onDriveReset());
@@ -818,6 +1230,18 @@
       }
 
       if (e.code === 'Escape') {
+        if (exampleConfirmOpen) {
+          openExampleConfirmModal(false);
+          return;
+        }
+        if (tutorialModalOpen) {
+          openTutorialModal(false);
+          return;
+        }
+        if (savesModalOpen) {
+          openSavesModal(false);
+          return;
+        }
         if (newMapModalOpen) {
           openNewMapModal(false);
           return;
@@ -830,6 +1254,10 @@
           return;
         }
         closeCategory();
+      } else if (e.code === 'KeyH') {
+        openTutorialModal(!tutorialModalOpen);
+      } else if (e.code === 'KeyM') {
+        if (callbacks.onToggleMute) callbacks.onToggleMute();
       } else if (e.code === 'KeyF') {
         if (callbacks.onEnterDriveMode) callbacks.onEnterDriveMode();
       } else if (e.code === 'KeyP') {
@@ -903,8 +1331,14 @@
       updateBudget,
       toggleBudgetPanel,
       showToast,
+      setCityName,
       setSeedLabel,
       openNewMapModal,
+      openSavesModal,
+      openTutorialModal,
+      setAudioMuted,
+      setPerfModeState,
+      renderSavesList,
       setPhotoMode,
       setDriveMode,
       updateDriveTelemetry,

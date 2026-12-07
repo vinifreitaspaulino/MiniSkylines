@@ -71,12 +71,12 @@ html, body {
 #loading-overlay {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 90;
   background: radial-gradient(circle at center, #162230 0%, #0b1017 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.55s ease, visibility 0.55s ease;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
 }
 
 #loading-overlay.fade-out {
@@ -1781,4 +1781,892 @@ html, body {
     width: 56px;
     height: 32px;
   }
+}
+
+
+/* ==========================================================================
+   LAYOUT COMPACTO PARA CELULAR (não afeta desktop)
+   - Linha 1 (topo): barra de horário + Modo Dirigir + menu ☰
+   - Linha 2 (topo): faixa fina de status (data, velocidade, RCI, tesouro, população)
+   - Rodapé: apenas ícones das ferramentas
+   - Gaveta: 1 linha de opções com rolagem horizontal
+   ========================================================================== */
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
+  #hud {
+    --m-top: max(6px, env(safe-area-inset-top));
+    padding: var(--m-top) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+
+  /* ---------- Linha 1: horário + ações ---------- */
+  .hud-top {
+    position: relative;
+    z-index: 40;
+    gap: 4px;
+  }
+
+  .hud-top-right {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .sun-control {
+    order: 1;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    display: grid;
+    grid-template-columns: 70px 1fr;
+    gap: 6px;
+    padding: 3px 12px;
+    min-height: 30px;
+  }
+
+  .sun-label {
+    font-size: 0.58rem;
+    text-align: left;
+  }
+
+  #sun-slider {
+    width: 100%;
+    height: 5px;
+  }
+
+  .hud-top-actions {
+    order: 2;
+    width: auto;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  /* Novo Mapa / Carregar vão para dentro do menu ☰ para liberar a tela */
+  .hud-top-actions .action-pill-group {
+    display: none;
+  }
+
+  .glass-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* Menu ☰ aberto: painel com tudo (cidade, seed, Novo Mapa, Carregar, Salvar...) */
+  #hud.mobile-menu-open .hud-top {
+    background: rgba(13, 18, 26, 0.94);
+    padding: 7px;
+  }
+
+  #hud.mobile-menu-open .hud-top-actions {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #hud.mobile-menu-open .hud-top-actions .action-pill-group {
+    display: inline-flex;
+  }
+
+  #hud.mobile-menu-open .city-badge {
+    order: 4;
+  }
+
+  /* ---------- Linha 2: faixa fina de status no topo ---------- */
+  .hud-bottom {
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .status-left,
+  .status-right {
+    position: fixed;
+    top: calc(var(--m-top, 6px) + 36px);
+    z-index: 20;
+    min-height: 0;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    padding: 3px 9px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+
+  .status-left {
+    left: max(6px, env(safe-area-inset-left));
+    max-width: calc(68vw - 8px);
+  }
+
+  .status-right {
+    right: max(6px, env(safe-area-inset-right));
+    max-width: calc(38vw - 8px);
+  }
+
+  .status-left .v-divider,
+  .status-right .v-divider {
+    margin: 2px 2px;
+  }
+
+  .time-section {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .sim-date {
+    font-size: 0.62rem;
+    white-space: nowrap;
+  }
+
+  .sim-state-badge {
+    display: none;
+  }
+
+  .speed-controls {
+    gap: 2px;
+  }
+
+  .speed-btn {
+    min-width: 0;
+    width: 22px;
+    height: 21px;
+    padding: 0;
+    font-size: 0.58rem;
+  }
+
+  .speed-btn svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .rci-widget {
+    align-items: center;
+    gap: 2px;
+    height: 21px;
+    padding: 0 2px;
+  }
+
+  .rci-track {
+    height: 14px;
+    width: 4px;
+  }
+
+  .rci-label {
+    display: none;
+  }
+
+  .stat-caption,
+  .stat-delta {
+    display: none;
+  }
+
+  .stat-metric {
+    min-width: 0;
+    gap: 0;
+  }
+
+  .stat-value {
+    font-size: 0.72rem;
+  }
+
+  .pop-icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* ---------- Rodapé: só ícones ---------- */
+  .build-dock {
+    order: 0;
+    width: 100%;
+    flex: 1 1 auto;
+    justify-content: space-between;
+    min-height: 0;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 14px;
+  }
+
+  .build-dock .v-divider {
+    margin: 4px 2px;
+  }
+
+  .dock-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .dock-tab .tab-label {
+    display: none;
+  }
+
+  .tab-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ---------- Gaveta de ferramentas compacta ---------- */
+  .tool-drawer {
+    width: calc(100vw - 12px);
+    max-width: calc(100vw - 12px);
+    max-height: none;
+    overflow: visible;
+    padding: 6px 7px 7px;
+    border-radius: 14px;
+  }
+
+  .drawer-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    margin-bottom: 5px;
+    padding-bottom: 5px;
+    gap: 6px;
+  }
+
+  .drawer-header > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .drawer-header h3 {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .drawer-header p {
+    display: none;
+  }
+
+  .drawer-header-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .brush-size-label {
+    display: none;
+  }
+
+  .brush-size-btn {
+    padding: 3px 7px;
+    font-size: 0.62rem;
+  }
+
+  .drawer-close {
+    width: 24px;
+    height: 24px;
+  }
+
+  .drawer-items {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tool-card {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 150px;
+    padding: 5px 8px;
+    gap: 1px;
+  }
+
+  .tool-card-name {
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .tool-card-meta {
+    font-size: 0.58rem;
+    gap: 6px;
+  }
+
+  /* Elementos flutuantes reposicionados para não cobrir o jogo */
+  .active-tool-banner {
+    display: none;
+  }
+
+  .hud-toast {
+    top: calc(var(--m-top, 6px) + 70px);
+    font-size: 0.68rem;
+    padding: 4px 12px;
+  }
+
+  .budget-panel {
+    max-height: calc(100dvh - var(--hud-bottom-offset, 60px) - 90px);
+  }
+}
+
+
+/* ==========================================================================
+   Botão de Nome da Cidade & Modal de Múltiplos Saves (Desktop + Celular)
+   ========================================================================== */
+.city-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.city-name-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.city-edit-icon {
+  opacity: 0.48;
+  transition: opacity 0.14s ease;
+  flex-shrink: 0;
+}
+
+.city-name-btn:hover .city-edit-icon {
+  opacity: 0.95;
+  color: var(--accent-cs2);
+}
+
+.saves-card {
+  width: min(520px, calc(100vw - 28px));
+  max-height: min(84vh, 660px);
+  padding: 15px 16px 16px;
+  background: var(--hud-bg-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow: hidden;
+}
+
+.saves-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.saves-input-row {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+}
+
+.saves-input-row .newmap-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.saves-rename-city-btn {
+  flex-shrink: 0;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.saves-rename-city-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.saves-primary-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.saves-btn-primary {
+  flex: 1 1 0;
+}
+
+.saves-btn-secondary {
+  flex: 1 1 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.14);
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.saves-btn-secondary:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.7);
+}
+
+.saves-btn-secondary.hidden {
+  display: none !important;
+}
+
+.saves-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.saves-count-badge {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.saves-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+  min-height: 84px;
+}
+
+.saves-empty {
+  text-align: center;
+  padding: 22px 14px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+}
+
+.save-slot-item {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-md);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.save-slot-item.active-slot {
+  background: rgba(56, 189, 248, 0.08);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.save-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.save-slot-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.save-slot-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.save-current-badge {
+  flex-shrink: 0;
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.save-slot-date {
+  flex-shrink: 0;
+  font-size: 0.67rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.save-slot-meta {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.save-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.save-act-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.save-act-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.save-act-btn.primary {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.save-act-btn.primary:hover {
+  background: rgba(56, 189, 248, 0.34);
+}
+
+.save-act-btn.danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.24);
+  margin-left: auto;
+}
+
+.save-act-btn.danger:hover,
+.save-act-btn.danger.confirming {
+  background: rgba(239, 68, 68, 0.26);
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #fff;
+}
+
+.save-slot-edit-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.save-inline-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 9px !important;
+  font-size: 0.78rem !important;
+}
+
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
+  .saves-card {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 18px);
+    padding: 12px 12px 13px;
+    gap: 9px;
+    border-radius: 16px;
+  }
+
+  .saves-card .bp-header h3 {
+    font-size: 0.88rem;
+  }
+
+  .saves-card .bp-header p {
+    font-size: 0.68rem;
+  }
+
+  .saves-input-row .newmap-input,
+  .saves-rename-city-btn,
+  .saves-btn-primary,
+  .saves-btn-secondary {
+    min-height: 36px;
+    font-size: 0.76rem;
+  }
+
+  .save-slot-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .save-slot-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .save-act-btn {
+    min-height: 34px;
+    text-align: center;
+    font-size: 0.72rem;
+  }
+
+  .save-act-btn.danger {
+    margin-left: 0;
+  }
+
+  .save-slot-edit-row {
+    flex-wrap: wrap;
+  }
+
+  .save-slot-edit-row .save-act-btn {
+    flex: 1 1 0;
+  }
+}
+
+
+/* ==========================================================================
+   Botão GitHub & Modal de Tutorial (Como Jogar) — Desktop + Celular
+   ========================================================================== */
+a.glass-icon-btn {
+  text-decoration: none;
+}
+
+.tutorial-card {
+  width: min(540px, calc(100vw - 28px));
+  max-height: min(86vh, 690px);
+  padding: 15px 17px 16px;
+  background: var(--hud-bg-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tutorial-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tut-num {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.tutorial-steps strong {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.tutorial-steps p {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.tutorial-steps kbd,
+.tut-ctrl-box kbd {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tut-r {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.tut-c {
+  color: #60a5fa;
+  font-weight: 600;
+}
+
+.tut-i {
+  color: #facc15;
+  font-weight: 600;
+}
+
+.tutorial-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tut-ctrl-box {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+}
+
+.tut-ctrl-title {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-cs2);
+  margin-bottom: 3px;
+}
+
+.tut-ctrl-box p {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.tutorial-footer {
+  display: flex;
+}
+
+.tutorial-footer .newmap-generate-btn {
+  width: 100%;
+}
+
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
+  .tutorial-card {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 18px);
+    padding: 12px 12px 13px;
+    gap: 8px;
+    border-radius: 16px;
+  }
+
+  .tutorial-steps {
+    gap: 6px;
+  }
+
+  .tutorial-steps li {
+    padding: 7px 8px;
+    gap: 8px;
+  }
+
+  .tutorial-steps strong {
+    font-size: 0.76rem;
+  }
+
+  .tutorial-steps p {
+    font-size: 0.69rem;
+  }
+
+  .tutorial-controls-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .tutorial-footer .newmap-generate-btn {
+    min-height: 38px;
+  }
+}
+
+
+/* Botão de Som (Ligado / Mudo) */
+#btn-audio .icon-sound-off {
+  display: none;
+}
+
+#btn-audio.muted .icon-sound-on {
+  display: none;
+}
+
+#btn-audio.muted .icon-sound-off {
+  display: block;
+  color: #f87171;
+}
+
+
+/* Botão Modo Desempenho (Eco GPU/CPU) */
+#btn-perf.active {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #86efac;
+}
+
+
+/* Modal de Confirmação (Cidade Exemplo) */
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.confirm-btn-cancel {
+  flex: 1 1 0;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.confirm-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.confirm-btn-ok {
+  flex: 1 1 0;
+  min-height: 36px;
 }

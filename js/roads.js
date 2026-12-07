@@ -1274,8 +1274,9 @@
           if (angNext <= 0) angNext += Math.PI * 2;
 
           const minNeighborAng = Math.max(0.38, Math.min(angPrev, angNext));
-          const needed = maxHW / Math.tan(minNeighborAng * 0.5) + 1.85;
-          curr.trim = clamp(needed, maxHW + 1.8, Math.max(maxHW + 1.8, curr.segLen * 0.43));
+          const needed = maxHW / Math.tan(minNeighborAng * 0.5) + 3.1;
+          const minNeeded = maxHW + 3.0;
+          curr.trim = clamp(needed, minNeeded, Math.max(minNeeded, curr.segLen * 0.44));
         }
       }
 
@@ -1484,12 +1485,18 @@
           0.96, vBot
         );
 
-        // Calçadas curtas laterais acompanhando a faixa de pedestres (ambos os lados)
+        // Calçadas curtas laterais acompanhando a faixa de pedestres (ambos os lados + saia de aterro)
         pushQuadVerts(cBatch, p.innerPrevCurb, p.innerPrevSW, p.outerPrevCurb, p.outerPrevSW, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, [0.96, 0.97, 0.98]);
         pushQuadVerts(cBatch, p.innerPrevRoad, p.innerPrevCurb, p.outerPrevRoad, p.outerPrevCurb, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, [0.88, 0.90, 0.92]);
+        const inPrevEmb = { x: p.innerPrevSW.x + p.prevSideX * 0.35, y: p.innerPrevSW.y - p.curbH - 0.55, z: p.innerPrevSW.z + p.prevSideZ * 0.35 };
+        const outPrevEmb = { x: p.outerPrevSW.x + p.prevSideX * 0.35, y: p.outerPrevSW.y - p.curbH - 0.55, z: p.outerPrevSW.z + p.prevSideZ * 0.35 };
+        pushQuadVerts(cBatch, p.innerPrevSW, inPrevEmb, p.outerPrevSW, outPrevEmb, p.prevSideX, 0.3, p.prevSideZ, 0, 1, 1, 1, 0, 0, 1, 0, [0.54, 0.52, 0.49]);
 
         pushQuadVerts(cBatch, p.innerNextSW, p.innerNextCurb, p.outerNextSW, p.outerNextCurb, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, [0.96, 0.97, 0.98]);
         pushQuadVerts(cBatch, p.innerNextCurb, p.innerNextRoad, p.outerNextCurb, p.outerNextRoad, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, [0.88, 0.90, 0.92]);
+        const inNextEmb = { x: p.innerNextSW.x + p.nextSideX * 0.35, y: p.innerNextSW.y - p.curbH - 0.55, z: p.innerNextSW.z + p.nextSideZ * 0.35 };
+        const outNextEmb = { x: p.outerNextSW.x + p.nextSideX * 0.35, y: p.outerNextSW.y - p.curbH - 0.55, z: p.outerNextSW.z + p.nextSideZ * 0.35 };
+        pushQuadVerts(cBatch, inNextEmb, p.innerNextSW, outNextEmb, p.outerNextSW, p.nextSideX, 0.3, p.nextSideZ, 0, 0, 1, 0, 0, 1, 1, 1, [0.54, 0.52, 0.49]);
 
         // Triângulo central de asfalto em frente à boca da via (v >= 0.55 = asfalto granulado limpo)
         pushVert(jBatch, centerPt.x, centerPt.y, centerPt.z, 0, 1, 0, 0.5, 0.75);
@@ -1497,58 +1504,81 @@
         pushVert(jBatch, p.innerPrevRoad.x, p.innerPrevRoad.y, p.innerPrevRoad.z, 0, 1, 0, 0.2, 0.85);
       }
 
-      // 2. Esquinas arredondadas (Bézier) entre cada braço `i` (lado Next) e o braço `i+1` (lado Prev)
+      // Interseção 2D exata das retas tangentes dos dois meios-fios/calçadas (C¹ contínua nas esquinas e reta em T de 180°)
+      function intersectCornerLines(p0, dir0x, dir0z, p1, dir1x, dir1z, maxDist) {
+        const mid = {
+          x: (p0.x + p1.x) * 0.5,
+          y: (p0.y + p1.y) * 0.5,
+          z: (p0.z + p1.z) * 0.5
+        };
+        const det = dir0x * (-dir1z) - dir0z * (-dir1x);
+        if (Math.abs(det) < 0.08) return mid;
+        const dx = p1.x - p0.x;
+        const dz = p1.z - p0.z;
+        const t = (dx * (-dir1z) - dz * (-dir1x)) / det;
+        const s = (dir0x * dz - dir0z * dx) / det;
+        if (t < 0.0 || s < 0.0 || t > maxDist || s > maxDist) return mid;
+        return {
+          x: p0.x + dir0x * t,
+          y: mid.y,
+          z: p0.z + dir0z * t
+        };
+      }
+
+      function qBez(P0, PC, P1, t) {
+        const o = 1 - t;
+        return {
+          x: o * o * P0.x + 2 * o * t * PC.x + t * t * P1.x,
+          y: o * o * P0.y + 2 * o * t * PC.y + t * t * P1.y,
+          z: o * o * P0.z + 2 * o * t * PC.z + t * t * P1.z
+        };
+      }
+
+      // 2. Esquinas arredondadas tangentes (Bézier) entre cada braço `i` (lado Next) e o braço `i+1` (lado Prev)
       for (let i = 0; i < portals.length; i++) {
         const pA = portals[i];
         const pB = portals[(i + 1) % portals.length];
 
-        // Ponto de controle da esquina para o meio-fio e para a borda externa da calçada
-        const bisX = pA.arm.ux + pB.arm.ux;
-        const bisZ = pA.arm.uz + pB.arm.uz;
-        const bisLen = Math.hypot(bisX, bisZ);
-        const cornerCtrlRoad = {
-          x: (pA.innerNextRoad.x + pB.innerPrevRoad.x) * 0.5,
-          y: (pA.innerNextRoad.y + pB.innerPrevRoad.y) * 0.5,
-          z: (pA.innerNextRoad.z + pB.innerPrevRoad.z) * 0.5
-        };
-        // Puxa suavemente o arco da esquina em direção ao centro do cruzamento para um raio urbano realista
-        cornerCtrlRoad.x = lerp(cornerCtrlRoad.x, node.x, 0.32);
-        cornerCtrlRoad.z = lerp(cornerCtrlRoad.z, node.z, 0.32);
+        // Direções entrando no cruzamento ao longo das bordas dos braços A e B
+        const inAx = -pA.arm.ux;
+        const inAz = -pA.arm.uz;
+        const inBx = -pB.arm.ux;
+        const inBz = -pB.arm.uz;
 
-        const outDirX = bisLen > 0.05 ? bisX / bisLen : pA.nextSideX;
-        const outDirZ = bisLen > 0.05 ? bisZ / bisLen : pA.nextSideZ;
-        const avgSW = (pA.arm.spec.sidewalkW + pB.arm.spec.sidewalkW) * 0.5;
+        const maxPull = Math.max(pA.arm.trim, pB.arm.trim) * 1.45;
+        const cornerCtrlRoad = intersectCornerLines(pA.innerNextRoad, inAx, inAz, pB.innerPrevRoad, inBx, inBz, maxPull);
+        const cornerCtrlCurb = intersectCornerLines(pA.innerNextCurb, inAx, inAz, pB.innerPrevCurb, inBx, inBz, maxPull);
+        const cornerCtrlSW = intersectCornerLines(pA.innerNextSW, inAx, inAz, pB.innerPrevSW, inBx, inBz, maxPull);
+
         const avgCurbH = (pA.curbH + pB.curbH) * 0.5;
+        const arcSteps = 8;
 
-        const cornerCtrlSW = {
-          x: cornerCtrlRoad.x + outDirX * (avgSW * 1.15),
-          y: cornerCtrlRoad.y + avgCurbH,
-          z: cornerCtrlRoad.z + outDirZ * (avgSW * 1.15)
-        };
-
-        const arcSteps = 6;
         for (let s = 0; s < arcSteps; s++) {
           const t0 = s / arcSteps;
           const t1 = (s + 1) / arcSteps;
 
-          function qBez(P0, PC, P1, t) {
-            const o = 1 - t;
-            return {
-              x: o * o * P0.x + 2 * o * t * PC.x + t * t * P1.x,
-              y: o * o * P0.y + 2 * o * t * PC.y + t * t * P1.y,
-              z: o * o * P0.z + 2 * o * t * PC.z + t * t * P1.z
-            };
-          }
-
           const r0 = qBez(pA.innerNextRoad, cornerCtrlRoad, pB.innerPrevRoad, t0);
           const r1 = qBez(pA.innerNextRoad, cornerCtrlRoad, pB.innerPrevRoad, t1);
+          const c0 = qBez(pA.innerNextCurb, cornerCtrlCurb, pB.innerPrevCurb, t0);
+          const c1 = qBez(pA.innerNextCurb, cornerCtrlCurb, pB.innerPrevCurb, t1);
           const sw0 = qBez(pA.innerNextSW, cornerCtrlSW, pB.innerPrevSW, t0);
           const sw1 = qBez(pA.innerNextSW, cornerCtrlSW, pB.innerPrevSW, t1);
 
-          const c0 = { x: lerp(r0.x, sw0.x, 0.08), y: r0.y + avgCurbH, z: lerp(r0.z, sw0.z, 0.08) };
-          const c1 = { x: lerp(r1.x, sw1.x, 0.08), y: r1.y + avgCurbH, z: lerp(r1.z, sw1.z, 0.08) };
-          const emb0 = { x: sw0.x + outDirX * 0.35, y: sw0.y - avgCurbH - 0.55, z: sw0.z + outDirZ * 0.35 };
-          const emb1 = { x: sw1.x + outDirX * 0.35, y: sw1.y - avgCurbH - 0.55, z: sw1.z + outDirZ * 0.35 };
+          // Normal externa da saia de aterro acompanhando a curvatura real da calçada
+          let out0x = sw0.x - r0.x;
+          let out0z = sw0.z - r0.z;
+          const out0Len = Math.hypot(out0x, out0z) || 1;
+          out0x /= out0Len;
+          out0z /= out0Len;
+
+          let out1x = sw1.x - r1.x;
+          let out1z = sw1.z - r1.z;
+          const out1Len = Math.hypot(out1x, out1z) || 1;
+          out1x /= out1Len;
+          out1z /= out1Len;
+
+          const emb0 = { x: sw0.x + out0x * 0.35, y: sw0.y - avgCurbH - 0.55, z: sw0.z + out0z * 0.35 };
+          const emb1 = { x: sw1.x + out1x * 0.35, y: sw1.y - avgCurbH - 0.55, z: sw1.z + out1z * 0.35 };
 
           // Fatia de asfalto conectando o centro do cruzamento ao arco da esquina
           pushVert(jBatch, centerPt.x, centerPt.y, centerPt.z, 0, 1, 0, 0.5, 0.75);
@@ -1558,7 +1588,7 @@
           // Meio-fio + Calçada elevada da esquina + Aterro
           pushQuadVerts(cBatch, c0, c1, r0, r1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, [0.90, 0.91, 0.93]);
           pushQuadVerts(cBatch, sw0, sw1, c0, c1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, [0.96, 0.97, 0.98]);
-          pushQuadVerts(cBatch, emb0, emb1, sw0, sw1, outDirX, 0.3, outDirZ, 0, 0, 1, 0, 0, 1, 1, 1, [0.54, 0.52, 0.49]);
+          pushQuadVerts(cBatch, emb0, emb1, sw0, sw1, (out0x + out1x) * 0.5, 0.3, (out0z + out1z) * 0.5, 0, 0, 1, 0, 0, 1, 1, 1, [0.54, 0.52, 0.49]);
         }
       }
 
@@ -1965,18 +1995,51 @@
       if (curveGuideLine) curveGuideLine.visible = false;
     }
 
+    const MIN_JUNCTION_ANGLE_DEG = 48;
+    const MAX_JUNCTION_COS = Math.cos((MIN_JUNCTION_ANGLE_DEG * Math.PI) / 180);
+
     function checkJunctionAngleValid(snap, dirX, dirZ) {
-      if (!snap || snap.type !== 'node' || !snap.node) return true;
-      const maxCos = Math.cos((34 * Math.PI) / 180); // ângulo mínimo de 34° entre braços
-      for (const sid of snap.node.segments) {
-        const seg = segments.get(sid);
-        if (!seg) continue;
-        const other = seg.startNode.id === snap.node.id ? seg.endNode : seg.startNode;
-        const ox = other.x - snap.node.x;
-        const oz = other.z - snap.node.z;
+      if (!snap) return true;
+      if (snap.type === 'node' && snap.node) {
+        for (const sid of snap.node.segments) {
+          const seg = segments.get(sid);
+          if (!seg) continue;
+          const other = seg.startNode.id === snap.node.id ? seg.endNode : seg.startNode;
+          const ox = other.x - snap.node.x;
+          const oz = other.z - snap.node.z;
+          const oLen = Math.hypot(ox, oz) || 1;
+          const dot = (ox / oLen) * dirX + (oz / oLen) * dirZ;
+          if (dot > MAX_JUNCTION_COS) return false;
+        }
+        return true;
+      }
+      if (snap.type === 'segment' && snap.seg) {
+        const seg = snap.seg;
+        const ox = seg.endNode.x - seg.startNode.x;
+        const oz = seg.endNode.z - seg.startNode.z;
         const oLen = Math.hypot(ox, oz) || 1;
-        const dot = (ox / oLen) * dirX + (oz / oLen) * dirZ;
-        if (dot > maxCos) return false;
+        // Ao dividir um segmento no meio, criam-se dois braços opostos (+o e -o): ambos devem respeitar o ângulo mínimo
+        const absDot = Math.abs((ox / oLen) * dirX + (oz / oLen) * dirZ);
+        if (absDot > MAX_JUNCTION_COS) return false;
+      }
+      return true;
+    }
+
+    function checkCrossingsAnglesValid(ax, az, bx, bz, profile) {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1;
+      const dirX = dx / len;
+      const dirZ = dz / len;
+      const crossings = findCrossingsAlongLine(ax, az, bx, bz, profile);
+      for (const cross of crossings) {
+        const seg = cross.seg;
+        if (!seg) continue;
+        const ox = seg.endNode.x - seg.startNode.x;
+        const oz = seg.endNode.z - seg.startNode.z;
+        const oLen = Math.hypot(ox, oz) || 1;
+        const absDot = Math.abs((ox / oLen) * dirX + (oz / oLen) * dirZ);
+        if (absDot > MAX_JUNCTION_COS) return false;
       }
       return true;
     }
@@ -2019,6 +2082,7 @@
 
       const angleOkStart = checkJunctionAngleValid(startSnap, dirX, dirZ);
       const angleOkEnd = checkJunctionAngleValid(endSnap, -dirX, -dirZ);
+      const crossingsAngleOk = checkCrossingsAnglesValid(startSnap.x, startSnap.z, endSnap.x, endSnap.z, profile);
 
       let valid = true;
       let reason = '';
@@ -2042,9 +2106,9 @@
       } else if (profile.maxRoadGrade > maxRampGrade) {
         valid = false;
         reason = 'Inclinação da rampa muito acentuada';
-      } else if (!angleOkStart || !angleOkEnd) {
+      } else if (!angleOkStart || !angleOkEnd || !crossingsAngleOk) {
         valid = false;
-        reason = 'Ângulo muito fechado com via existente';
+        reason = `Ângulo de cruzamento muito fechado (mín. ${MIN_JUNCTION_ANGLE_DEG}°)`;
       } else if (totalLen > 210) {
         valid = false;
         reason = 'Trecho muito longo (máx. 210m por lance)';
@@ -2105,51 +2169,6 @@
       const maxRampGrade = spec.isHighway ? 0.28 : 0.35;
       const minLength = 16.0;
 
-      // Tangentes nas duas extremidades da Bézier para checar ângulos de cruzamento
-      let sdx = cx - ax;
-      let sdz = cz - az;
-      let sLen = Math.hypot(sdx, sdz);
-      if (sLen < 0.05) { sdx = bx - ax; sdz = bz - az; sLen = Math.hypot(sdx, sdz) || 1; }
-      let edx = cx - bx;
-      let edz = cz - bz;
-      let eLen = Math.hypot(edx, edz);
-      if (eLen < 0.05) { edx = ax - bx; edz = az - bz; eLen = Math.hypot(edx, edz) || 1; }
-
-      const angleOkStart = checkJunctionAngleValid(startSnap, sdx / sLen, sdz / sLen);
-      const angleOkEnd = checkJunctionAngleValid(endSnap, edx / eLen, edz / eLen);
-
-      let valid = true;
-      let reason = '';
-      if (totalLen < minLength) {
-        valid = false;
-        reason = `Curva muito curta (mín. ${minLength}m)`;
-      } else if (!startCheck.ok) {
-        valid = false;
-        reason = startCheck.reason;
-      } else if (!endCheck.ok) {
-        valid = false;
-        reason = profile.crossesWater && world.getTerrainHeight(bx, bz) < world.WATER_LEVEL + 0.16
-          ? 'Clique na margem oposta para apoiar a ponte'
-          : endCheck.reason;
-      } else if (profile.maxLandTerrainGrade > maxTerrainGrade) {
-        valid = false;
-        reason = spec.isHighway
-          ? 'Terreno muito íngreme para rodovia (máx. 19°)'
-          : 'Terreno muito íngreme (máx. 24°)';
-      } else if (profile.maxRoadGrade > maxRampGrade) {
-        valid = false;
-        reason = 'Inclinação da rampa muito acentuada';
-      } else if (!angleOkStart || !angleOkEnd) {
-        valid = false;
-        reason = 'Ângulo muito fechado com via existente';
-      } else if (totalLen > 240) {
-        valid = false;
-        reason = 'Curva muito longa (máx. 240m por lance)';
-      } else if (cost > availableMoney) {
-        valid = false;
-        reason = 'Orçamento insuficiente';
-      }
-
       // Subdivide a curva em segmentos suaves de ~18m para encaixar perfeitamente em pontes, tráfego e lotes RCI
       const abx = bx - ax;
       const abz = bz - az;
@@ -2173,6 +2192,73 @@
           z: lerp(p0.z, p1.z, f),
           isBridge: p0.isBridge || p1.isBridge
         });
+      }
+
+      // Tangentes nas duas extremidades + direção real do primeiro/último trecho da curva
+      let sdx = cx - ax;
+      let sdz = cz - az;
+      let sLen = Math.hypot(sdx, sdz);
+      if (sLen < 0.05) { sdx = bx - ax; sdz = bz - az; sLen = Math.hypot(sdx, sdz) || 1; }
+      let edx = cx - bx;
+      let edz = cz - bz;
+      let eLen = Math.hypot(edx, edz);
+      if (eLen < 0.05) { edx = ax - bx; edz = az - bz; eLen = Math.hypot(edx, edz) || 1; }
+
+      const w0 = waypoints[0];
+      const w1 = waypoints[1] || { x: bx, z: bz };
+      const wEnd = waypoints[waypoints.length - 1];
+      const wPrev = waypoints[waypoints.length - 2] || { x: ax, z: az };
+      const cStartLen = Math.hypot(w1.x - w0.x, w1.z - w0.z) || 1;
+      const cEndLen = Math.hypot(wPrev.x - wEnd.x, wPrev.z - wEnd.z) || 1;
+
+      const angleOkStart =
+        checkJunctionAngleValid(startSnap, sdx / sLen, sdz / sLen) &&
+        checkJunctionAngleValid(startSnap, (w1.x - w0.x) / cStartLen, (w1.z - w0.z) / cStartLen);
+      const angleOkEnd =
+        checkJunctionAngleValid(endSnap, edx / eLen, edz / eLen) &&
+        checkJunctionAngleValid(endSnap, (wPrev.x - wEnd.x) / cEndLen, (wPrev.z - wEnd.z) / cEndLen);
+
+      let crossingsAngleOk = true;
+      for (let c = 0; c < waypoints.length - 1; c++) {
+        const a = waypoints[c];
+        const b = waypoints[c + 1];
+        const chordProf = evaluateSpanProfile(a.x, a.z, b.x, b.z, a.y, b.y, halfSpan);
+        if (!checkCrossingsAnglesValid(a.x, a.z, b.x, b.z, chordProf)) {
+          crossingsAngleOk = false;
+          break;
+        }
+      }
+
+      let valid = true;
+      let reason = '';
+      if (totalLen < minLength) {
+        valid = false;
+        reason = `Curva muito curta (mín. ${minLength}m)`;
+      } else if (!startCheck.ok) {
+        valid = false;
+        reason = startCheck.reason;
+      } else if (!endCheck.ok) {
+        valid = false;
+        reason = profile.crossesWater && world.getTerrainHeight(bx, bz) < world.WATER_LEVEL + 0.16
+          ? 'Clique na margem oposta para apoiar a ponte'
+          : endCheck.reason;
+      } else if (profile.maxLandTerrainGrade > maxTerrainGrade) {
+        valid = false;
+        reason = spec.isHighway
+          ? 'Terreno muito íngreme para rodovia (máx. 19°)'
+          : 'Terreno muito íngreme (máx. 24°)';
+      } else if (profile.maxRoadGrade > maxRampGrade) {
+        valid = false;
+        reason = 'Inclinação da rampa muito acentuada';
+      } else if (!angleOkStart || !angleOkEnd || !crossingsAngleOk) {
+        valid = false;
+        reason = `Ângulo de cruzamento muito fechado (mín. ${MIN_JUNCTION_ANGLE_DEG}°)`;
+      } else if (totalLen > 240) {
+        valid = false;
+        reason = 'Curva muito longa (máx. 240m por lance)';
+      } else if (cost > availableMoney) {
+        valid = false;
+        reason = 'Orçamento insuficiente';
       }
 
       return {

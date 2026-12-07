@@ -891,6 +891,8 @@
         const m = new THREE.Mesh(geo, mat);
         m.castShadow = castShadow;
         m.receiveShadow = true;
+        m.userData = m.userData || {};
+        m.userData.matKey = key;
         group.add(m);
       }
 
@@ -907,7 +909,8 @@
     return {
       buildBuildingMesh,
       disposeBuildingMesh,
-      setNightFactor
+      setNightFactor,
+      materials
     };
   }
 

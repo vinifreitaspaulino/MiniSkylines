@@ -10,13 +10,24 @@ Trabalho prático da disciplina de **Engenharia de Prompts Aplicada à Inteligê
 
 ## Como Jogar
 
-Acesse diretamente em https://vinifreitaspaulino.github.io/MiniSkylines/ (ou abra `index.html` localmente no navegador). O mapa inicia com **$100.000**: construa estradas, pinte zonas **RCI** nas laterais, conecte **Energia & Água**, adicione **Serviços**, acompanhe o **Orçamento** clicando no tesouro e use **Paisagismo**, **Novo Mapa** ou **Cidade Exemplo** quando quiser.
+Acesse diretamente em https://vinifreitaspaulino.github.io/MiniSkylines/ (ou abra `index.html` localmente no navegador). O mapa inicia com **$100.000**: construa estradas, pinte zonas **RCI** nas laterais, conecte **Energia & Água**, adicione **Serviços**, acompanhe o **Orçamento** clicando no tesouro e use **Paisagismo**, **Novo Mapa** ou **Cidade Exemplo** (começa com **$50.000** após confirmação) quando quiser.
 
 - **Mouse:** botão esquerdo constrói/pinta/esculpe; botão direito arrasta para girar a câmera (clique rápido cancela/fecha); botão do meio move o mapa; scroll dá zoom.
 - **Celular / Toque:** 1 dedo move o mapa (ou constrói/pinta com ferramenta ativa); 2 dedos dão zoom (pinça), movem e giram; 3 dedos arrastando para cima/baixo alteram a perspectiva da câmera.
-- **Teclado:** `WASD`/Setas movem a câmera (`Shift` acelera), `Q`/`E` giram, `Home` centraliza, `Espaço` pausa, `1`/`2`/`3` mudam a velocidade, `G` alterna a grade e `Esc` cancela/sai.
+- **Teclado:** `WASD`/Setas movem a câmera (`Shift` acelera), `Q`/`E` giram, `Home` centraliza, `Espaço` pausa, `1`/`2`/`3` mudam a velocidade, `G` alterna a grade, `M` silencia o som, `H` abre o tutorial e `Esc` cancela/sai.
 - **Atalhos de ferramentas:** `R` Estradas (`C` alterna Reta/Curva), `Z` Zoneamento, `T` Paisagismo, `B` Demolir, `P` Modo Foto (salva PNG em HD) e `F` Modo Dirigir.
-- **Modo Dirigir (`F`):** `WASD`/Setas (ou botões táteis no celular) dirigem, `Shift` ativa turbo, `Espaço` freio de mão, `C` alterna câmera (3ª Pessoa/Capô), `V` troca a cor do carro, `R` volta à estrada e `Esc` sai.
+- **Modo Dirigir (`F`):** `WASD`/Setas (ou botões táteis no celular) dirigem, `Shift` ativa turbo, `Espaço` freio de mão, `C` alterna câmera (3ª Pessoa/Capô), `V` troca a cor do carro, `E`/`H` buzinam, `R` volta à estrada e `Esc` sai.
+
+## Mecânicas Atuais
+
+- **Mapas Procedurais por Seed:** 5 arquétipos geográficos (*Vale Sinuoso*, *Região dos Lagos*, *Costa & Mar*, *Cordilheira Alpina* e *Baía & Ilha Fluvial*) em área de 640 × 640 m, com shaders GLSL de céu, terreno e água e ciclo dinâmico de 24h (Dia, Amanhecer, Pôr do Sol e Noite).
+- **Estradas, Curvas, Cruzamentos e Pontes:** vias retas e em curva Bézier (`C`), validação de inclinação e ângulo mínimo de 48° nos cruzamentos, quinas arredondadas com faixas de pedestres, pontes 3D automáticas sobre a água e tráfego vivo.
+- **Zoneamento RCI & Evolução:** lotes laterais Residenciais, Comerciais e Industriais com 27 arquétipos de edifícios que surgem e evoluem até o Nível 3 conforme demanda, infraestrutura e serviços, agrupados em malhas globais para alto desempenho.
+- **Infraestrutura, Serviços & Economia:** energia (Eólica, Subestação, Parque Solar, Termelétrica e Geotérmica) e água (Torre de Água e Estação de Bombeamento) conduzidas pelas estradas, Clínica, Delegacia e Parque Urbano, além de painel financeiro detalhado ao clicar no Tesouro.
+- **Paisagismo & Relevo:** ferramentas de edição de terreno (Elevar, Rebaixar com água automática, Nivelar e Suavizar) e pincéis de árvores, pedras e arbustos.
+- **Múltiplos Saves, Renomeação & Cidade Exemplo:** salve e gerencie várias cidades no `localStorage` com data/hora, renomeação e delta otimizado de relevo/vegetação, tela de loading ao carregar e Cidade Exemplo adaptativa a todos os arquétipos (com confirmação e orçamento inicial de `$50.000`).
+- **Áudio Procedural (Web Audio API):** ambiência dinâmica (vento, água, pássaros de dia, grilos à noite e murmúrio urbano) e efeitos sonoros para construção, evolução, UI, saves e Modo Dirigir, com controle de mudo (`M`).
+- **Modo Dirigir, Modo Foto, Desempenho & Mobile:** carro pilotável em 3ª pessoa e capô (`F`), captura PNG em HD (`P`), **Modo Desempenho** (32 FPS, menor escala, sem sombras e LOD de vegetação), tutorial integrado (`H`), link para o GitHub e HUD responsivo para celular com controles táteis multi-toque.
 
 ## Capturas de Tela
 
@@ -92,7 +103,7 @@ Acesse diretamente em https://vinifreitaspaulino.github.io/MiniSkylines/ (ou abr
 **Resultado:** implementou a rede de energia e água conduzida pelas estradas, alertas flutuantes, serviços públicos com área de cobertura e painel clicável de orçamento.
 
 ### 10 em diante — Evoluções, novos recursos e correções finais
-Nos prompts seguintes, o projeto foi refinado e expandido iterativamente com: ciclo dinâmico de **Dia, Pôr do Sol e Noite** (com janelas iluminadas, postes e faróis), **Modo Foto** em PNG HD e **Cidade Exemplo**; ampliação para **27 arquétipos de edifícios RCI**, novas usinas de energia (Solar, Termelétrica e Geotérmica) e correções visuais na Delegacia e no prédio Industrial nível 3; **mapa 2x maior (640 × 640m)** com início virgem e aba **Paisagismo** (ferramentas de relevo e pincéis de árvores/pedras); geração procedural determinística por **Seed** com **5 arquétipos geográficos** (Vale Sinuoso, Região dos Lagos, Costa & Mar, Cordilheira Alpina e Baía & Ilha Fluvial); construção de **estradas em curva** (curva Bézier com pontes curvas); **Modo Dirigir** estilo console em 3ª pessoa e câmera no capô; salvamento otimizado por **delta de relevo e vegetação** no `localStorage`; orçamento inicial ajustado para **$100.000**; além de correções de bugs no bloqueio de controles pelo modal oculto e na junção visual das águas no shader.
+Nos prompts seguintes, o projeto foi refinado e expandido iterativamente com: ciclo dinâmico de **Dia, Pôr do Sol e Noite** (com janelas iluminadas, postes e faróis), **Modo Foto** em PNG HD e **Cidade Exemplo** adaptativa a todos os 5 arquétipos (com confirmação e orçamento de `$50.000`); ampliação para **27 arquétipos de edifícios RCI**, novas usinas de energia (Solar, Termelétrica e Geotérmica) e correções visuais na Delegacia e no prédio Industrial nível 3; **mapa 2x maior (640 × 640m)** com início virgem e aba **Paisagismo** (ferramentas de relevo e pincéis de árvores/pedras); geração procedural determinística por **Seed** com **5 arquétipos geográficos**; construção de **estradas em curva** (curva Bézier com pontes curvas) e limite de ângulo (48°) para cruzamentos limpos; **Modo Dirigir** estilo console em 3ª pessoa e câmera no capô (com correções no para-brisa, vidros e grade dianteira); sistema de **múltiplos saves** com renomeação, data/hora, delta de relevo/vegetação e tela de loading; **versão responsiva para celular** com gestos de 1, 2 e 3 dedos, menu recolhível e controles táteis; **motor de áudio procedural** completo via Web Audio API; **Modo Desempenho** (batching global de prédios, 32 FPS e LOD); **tutorial integrado** e botão de acesso ao GitHub; além de correções de bugs no bloqueio de controles, junção das águas e exibição da população em saves pausados.
 
 ## Autor
 

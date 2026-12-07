@@ -47,6 +47,139 @@
     buildingsGroup.name = 'ProceduralBuildings';
     zoningGroup.add(buildingsGroup);
 
+    // Malhas estáticas globais: agrupa TODOS os prédios assentados em apenas 4 draw calls!
+    const STATIC_KEYS = ['wall', 'metal', 'glass', 'shopGlass'];
+    const staticBatchMeshes = {};
+    let staticBatchDirty = false;
+    if (buildingGen.materials) {
+      for (const key of STATIC_KEYS) {
+        const m = new THREE.Mesh(new THREE.BufferGeometry(), buildingGen.materials[key]);
+        m.name = 'BatchedBuildings_' + key;
+        m.castShadow = key === 'wall' || key === 'metal';
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        m.visible = false;
+        buildingsGroup.add(m);
+        staticBatchMeshes[key] = m;
+      }
+    }
+
+    function flushStaticBuildingBatches() {
+      if (!staticBatchDirty || !buildingGen.materials) return;
+      staticBatchDirty = false;
+
+      const counts = { wall: 0, metal: 0, glass: 0, shopGlass: 0 };
+      for (const lot of lots) {
+        if (!lot.buildingMesh || !lot.isBatched) continue;
+        const children = lot.buildingMesh.children;
+        for (let c = 0; c < children.length; c++) {
+          const ch = children[c];
+          const k = ch.userData && ch.userData.matKey;
+          if (k && ch.geometry && ch.geometry.attributes && ch.geometry.attributes.position) {
+            counts[k] += ch.geometry.attributes.position.count;
+          }
+        }
+      }
+
+      const buffers = {};
+      for (const key of STATIC_KEYS) {
+        const n = counts[key];
+        const needsCol = key === 'wall' || key === 'metal';
+        if (n > 0) {
+          buffers[key] = {
+            pos: new Float32Array(n * 3),
+            norm: new Float32Array(n * 3),
+            uv: new Float32Array(n * 2),
+            col: needsCol ? new Float32Array(n * 3) : null,
+            off: 0
+          };
+        }
+      }
+
+      for (const lot of lots) {
+        if (!lot.buildingMesh || !lot.isBatched) continue;
+        const lx = lot.x;
+        const ly = lot.y;
+        const lz = lot.z;
+        const cosY = Math.cos(lot.yaw);
+        const sinY = Math.sin(lot.yaw);
+
+        const children = lot.buildingMesh.children;
+        for (let c = 0; c < children.length; c++) {
+          const ch = children[c];
+          const k = ch.userData && ch.userData.matKey;
+          const b = k ? buffers[k] : null;
+          if (!b || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) continue;
+
+          const pAttr = ch.geometry.attributes.position.array;
+          const nAttr = ch.geometry.attributes.normal.array;
+          const uvAttr = ch.geometry.attributes.uv ? ch.geometry.attributes.uv.array : null;
+          const cAttr = b.col && ch.geometry.attributes.color ? ch.geometry.attributes.color.array : null;
+          const vCount = ch.geometry.attributes.position.count;
+
+          let o3 = b.off * 3;
+          let o2 = b.off * 2;
+          for (let i = 0; i < vCount; i++) {
+            const i3 = i * 3;
+            const px = pAttr[i3];
+            const py = pAttr[i3 + 1];
+            const pz = pAttr[i3 + 2];
+            b.pos[o3] = lx + px * cosY + pz * sinY;
+            b.pos[o3 + 1] = ly + py;
+            b.pos[o3 + 2] = lz - px * sinY + pz * cosY;
+
+            const nx = nAttr[i3];
+            const ny = nAttr[i3 + 1];
+            const nz = nAttr[i3 + 2];
+            b.norm[o3] = nx * cosY + nz * sinY;
+            b.norm[o3 + 1] = ny;
+            b.norm[o3 + 2] = -nx * sinY + nz * cosY;
+
+            if (b.col) {
+              if (cAttr) {
+                b.col[o3] = cAttr[i3];
+                b.col[o3 + 1] = cAttr[i3 + 1];
+                b.col[o3 + 2] = cAttr[i3 + 2];
+              } else {
+                b.col[o3] = 1;
+                b.col[o3 + 1] = 1;
+                b.col[o3 + 2] = 1;
+              }
+            }
+            if (uvAttr) {
+              const i2 = i * 2;
+              b.uv[o2] = uvAttr[i2];
+              b.uv[o2 + 1] = uvAttr[i2 + 1];
+            }
+            o3 += 3;
+            o2 += 2;
+          }
+          b.off += vCount;
+        }
+      }
+
+      for (const key of STATIC_KEYS) {
+        const mesh = staticBatchMeshes[key];
+        if (!mesh) continue;
+        const oldGeo = mesh.geometry;
+        const b = buffers[key];
+        if (b && b.off > 0) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3));
+          g.setAttribute('normal', new THREE.BufferAttribute(b.norm, 3));
+          g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
+          if (b.col) g.setAttribute('color', new THREE.BufferAttribute(b.col, 3));
+          g.computeBoundingSphere();
+          mesh.geometry = g;
+          mesh.visible = true;
+        } else {
+          mesh.geometry = new THREE.BufferGeometry();
+          mesh.visible = false;
+        }
+        if (oldGeo && oldGeo.dispose) oldGeo.dispose();
+      }
+    }
+
     const alertsGroup = new THREE.Group();
     alertsGroup.name = 'UtilityAlerts';
     zoningGroup.add(alertsGroup);
@@ -335,6 +468,11 @@
             const padY = Math.max(elev.maxH - 0.06, f.y - 0.06);
 
             if (reused) {
+              const moved =
+                Math.abs(reused.x - cx) > 0.01 ||
+                Math.abs(reused.y - padY) > 0.01 ||
+                Math.abs(reused.z - cz) > 0.01 ||
+                Math.abs(reused.yaw - yaw) > 0.005;
               reused.segId = seg.id;
               reused.roadType = seg.type;
               reused.x = cx;
@@ -344,6 +482,7 @@
               if (reused.buildingMesh) {
                 reused.buildingMesh.position.set(cx, padY, cz);
                 reused.buildingMesh.rotation.y = yaw;
+                if (reused.isBatched && moved) staticBatchDirty = true;
               }
               newLots.push(reused);
             } else {
@@ -374,17 +513,14 @@
       let removedAnyBuilding = false;
       for (const old of oldLots) {
         if (!matchedOld.has(old)) {
-          clearAlertOnLot(old);
-          if (old.buildingMesh) {
-            buildingsGroup.remove(old.buildingMesh);
-            buildingGen.disposeBuildingMesh(old.buildingMesh);
-            old.buildingMesh = null;
+          if (clearBuildingOnLot(old)) {
             removedAnyBuilding = true;
           }
         }
       }
 
       lots = newLots;
+      if (staticBatchDirty) flushStaticBuildingBatches();
       builtRoadVersion = roadSystem.getVersion();
       refreshLotOverlayMesh();
       if (removedAnyBuilding && onShadowDirty) onShadowDirty();
@@ -466,7 +602,17 @@
     function clearBuildingOnLot(lot) {
       clearAlertOnLot(lot);
       if (!lot || !lot.buildingMesh) return false;
-      buildingsGroup.remove(lot.buildingMesh);
+      if (lot.isBatched) {
+        lot.isBatched = false;
+        staticBatchDirty = true;
+      } else {
+        buildingsGroup.remove(lot.buildingMesh);
+        for (let i = animatingBuildings.length - 1; i >= 0; i--) {
+          if (animatingBuildings[i].mesh === lot.buildingMesh) {
+            animatingBuildings.splice(i, 1);
+          }
+        }
+      }
       buildingGen.disposeBuildingMesh(lot.buildingMesh);
       lot.buildingMesh = null;
       lot.level = 0;
@@ -563,9 +709,19 @@
     /* ----------------------------------------------------------------------
        4. Construção & Evolução Automática por Demanda RCI + Economia
        ---------------------------------------------------------------------- */
-    function spawnOrUpgradeLot(lot, targetLevel) {
+    function spawnOrUpgradeLot(lot, targetLevel, immediate = false) {
       if (lot.buildingMesh) {
-        buildingsGroup.remove(lot.buildingMesh);
+        if (lot.isBatched) {
+          lot.isBatched = false;
+          staticBatchDirty = true;
+        } else {
+          buildingsGroup.remove(lot.buildingMesh);
+          for (let i = animatingBuildings.length - 1; i >= 0; i--) {
+            if (animatingBuildings[i].mesh === lot.buildingMesh) {
+              animatingBuildings.splice(i, 1);
+            }
+          }
+        }
         buildingGen.disposeBuildingMesh(lot.buildingMesh);
       }
 
@@ -577,8 +733,6 @@
       const mesh = buildingGen.buildBuildingMesh(lot.zone, targetLevel, lot.seed, LOT_SIZE);
       mesh.position.set(lot.x, lot.y, lot.z);
       mesh.rotation.y = lot.yaw;
-      mesh.scale.set(1, 0.14, 1);
-      buildingsGroup.add(mesh);
 
       lot.buildingMesh = mesh;
       lot.level = targetLevel;
@@ -590,13 +744,24 @@
           ? targetLevel === 1 ? 5.0 : targetLevel === 2 ? 11.5 : 22.0
           : targetLevel === 1 ? 5.6 : targetLevel === 2 ? 9.2 : 12.8;
 
-      animatingBuildings.push({ mesh, progress: 0 });
+      if (immediate && buildingGen.materials) {
+        mesh.scale.set(1, 1, 1);
+        lot.isBatched = true;
+        staticBatchDirty = true;
+      } else {
+        mesh.scale.set(1, 0.14, 1);
+        lot.isBatched = false;
+        buildingsGroup.add(mesh);
+        animatingBuildings.push({ lot, mesh, progress: 0 });
+      }
       refreshLotOverlayMesh();
       if (onShadowDirty) onShadowDirty();
     }
 
     let spawnTimer = 0;
     let economyTimer = 0;
+    let metricsTimer = 0;
+    let cachedMetrics = null;
     let alertAnimTime = 0;
     let lastBudgetSnapshot = {
       incomeRes: 0,
@@ -726,7 +891,7 @@
 
       alertAnimTime += dt;
 
-      // Animação suave de surgimento/evolução dos prédios
+      // Animação suave de surgimento/evolução dos prédios -> depois assenta no batch global (4 draw calls!)
       for (let i = animatingBuildings.length - 1; i >= 0; i--) {
         const anim = animatingBuildings[i];
         anim.progress = Math.min(1, anim.progress + dt * 3.2);
@@ -735,18 +900,36 @@
         anim.mesh.scale.set(1, lerp(0.14, 1.0, ease), 1);
         if (anim.progress >= 1) {
           anim.mesh.scale.set(1, 1, 1);
+          if (anim.lot && anim.lot.buildingMesh === anim.mesh && buildingGen.materials) {
+            buildingsGroup.remove(anim.mesh);
+            anim.lot.isBatched = true;
+            staticBatchDirty = true;
+          }
           animatingBuildings.splice(i, 1);
         }
       }
 
-      const metrics = computeCityMetrics(alertAnimTime);
-
-      if (hud) {
-        const s = hud.simState;
-        s.population = metrics.population;
-        s.netPerMin = metrics.budget.netPerMin;
-        if (hud.updateBudget) hud.updateBudget(metrics.budget);
+      if (staticBatchDirty) {
+        flushStaticBuildingBatches();
+        if (onShadowDirty) onShadowDirty();
       }
+
+      // Otimização CPU: recalcula métricas completas (cobertura + orçamento) a ~3 Hz em vez de 60 Hz!
+      metricsTimer -= dt;
+      if (!cachedMetrics || metricsTimer <= 0) {
+        metricsTimer = 0.34;
+        cachedMetrics = computeCityMetrics(alertAnimTime);
+
+        if (hud) {
+          const s = hud.simState;
+          const popChanged = s.population !== cachedMetrics.population;
+          s.population = cachedMetrics.population;
+          s.netPerMin = cachedMetrics.budget.netPerMin;
+          if (hud.updateBudget) hud.updateBudget(cachedMetrics.budget);
+          if (popChanged) hud.renderStats();
+        }
+      }
+      const metrics = cachedMetrics;
 
       if (simSpeed === 0) return;
 
@@ -790,6 +973,7 @@
           const topSlice = Math.min(candidates.length, 6);
           const pick = candidates[Math.floor(Math.random() * topSlice)];
           spawnOrUpgradeLot(pick, 1);
+          if (window.MiniSkylines.audio) window.MiniSkylines.audio.playBuildingGrow(1);
           if (hud) hud.renderStats();
         }
       }
@@ -811,7 +995,9 @@
         lot.maturity += simDt * 4.4 * dFactor * avenueBonus * serviceBoost;
 
         if (lot.maturity >= 100 && !upgradedThisFrame) {
-          spawnOrUpgradeLot(lot, lot.level + 1);
+          const nextLv = lot.level + 1;
+          spawnOrUpgradeLot(lot, nextLv);
+          if (window.MiniSkylines.audio) window.MiniSkylines.audio.playBuildingGrow(nextLv);
           upgradedThisFrame = true;
           if (hud) hud.renderStats();
         }
@@ -829,6 +1015,9 @@
       }
       lots = [];
       animatingBuildings.length = 0;
+      cachedMetrics = null;
+      staticBatchDirty = true;
+      flushStaticBuildingBatches();
       demolishBuildingHighlight.visible = false;
       refreshLotOverlayMesh();
       if (onShadowDirty) onShadowDirty();
@@ -851,10 +1040,12 @@
           best.zone = sl.zone || null;
           if (sl.seed) best.seed = sl.seed;
           if (best.zone && sl.level > 0) {
-            spawnOrUpgradeLot(best, clamp(sl.level, 1, 3));
+            spawnOrUpgradeLot(best, clamp(sl.level, 1, 3), true);
           }
         }
       }
+      cachedMetrics = null;
+      flushStaticBuildingBatches();
       refreshLotOverlayMesh();
     }
 
@@ -868,6 +1059,29 @@
           level: l.level,
           seed: l.seed
         }));
+    }
+
+    function getPopulation() {
+      let pop = 0;
+      for (const lot of lots) {
+        if (!lot.zone || lot.level <= 0) continue;
+        const st = BUILDING_STATS[lot.zone] && BUILDING_STATS[lot.zone][lot.level - 1];
+        if (st) pop += st.pop;
+      }
+      return pop;
+    }
+
+    function refreshMetrics(hud) {
+      const metrics = computeCityMetrics(alertAnimTime);
+      cachedMetrics = metrics;
+      metricsTimer = 0.34;
+      if (hud) {
+        hud.simState.population = metrics.population;
+        hud.simState.netPerMin = metrics.budget.netPerMin;
+        if (hud.updateBudget) hud.updateBudget(metrics.budget);
+        hud.renderStats();
+      }
+      return metrics;
     }
 
     return {
@@ -884,6 +1098,8 @@
       restoreLotState,
       serializeLots,
       update,
+      refreshMetrics,
+      getPopulation,
       getBudgetSnapshot: () => lastBudgetSnapshot,
       getLotCount: () => lots.length,
       getBuiltCount: () => lots.filter((l) => l.level > 0).length

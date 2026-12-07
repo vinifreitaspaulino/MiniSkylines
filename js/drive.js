@@ -90,29 +90,41 @@
       return m;
     }
 
+    function taperedBox(w, h, d, topScaleX, topScaleZ) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > 0) {
+          pos.setX(i, pos.getX(i) * topScaleX);
+          pos.setZ(i, pos.getZ(i) * topScaleZ);
+        }
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
     // Chassi inferior, para-choques e saias laterais
     addPart(new THREE.BoxGeometry(1.88, 0.30, 4.24), darkTrimMat, 0, 0.44, 0);
     // Carroceria principal
     addPart(new THREE.BoxGeometry(1.90, 0.44, 4.18), paintMat, 0, 0.74, 0.02);
     // Capô levemente inclinado para frente (+Z)
     addPart(new THREE.BoxGeometry(1.76, 0.16, 1.38), paintMat, 0, 0.97, 1.24, 0.08, 0, 0);
-    // Cabine e teto
-    addPart(new THREE.BoxGeometry(1.56, 0.46, 1.82), paintMat, 0, 1.20, -0.20);
-    // Para-brisa e vidro traseiro
-    addPart(new THREE.BoxGeometry(1.50, 0.36, 0.85), glassMat, 0, 1.16, 0.62, -0.58, 0, 0, false);
-    addPart(new THREE.BoxGeometry(1.48, 0.34, 0.76), glassMat, 0, 1.15, -1.04, 0.56, 0, 0, false);
-    // Janelas laterais
-    addPart(new THREE.BoxGeometry(1.60, 0.34, 1.48), glassMat, 0, 1.18, -0.18, 0, 0, 0, false);
+    // Cabine e teto em trapézio com colunas A/C e caimento esportivo
+    addPart(taperedBox(1.62, 0.48, 2.08, 0.84, 0.66), paintMat, 0, 1.19, -0.18);
+    // Para-brisa dianteiro e vidro traseiro inclinados rentes à cabine (com colunas visíveis)
+    addPart(taperedBox(1.40, 0.39, 2.08, 0.81, 0.72), glassMat, 0, 1.185, -0.18, 0, 0, 0, false);
+    // Janelas laterais acompanhando a inclinação da cabine
+    addPart(taperedBox(1.66, 0.35, 1.54, 0.88, 0.74), glassMat, 0, 1.18, -0.18, 0, 0, 0, false);
     // Retrovisores
-    addPart(new THREE.BoxGeometry(0.18, 0.10, 0.14), paintMat, 0.96, 1.00, 0.52);
-    addPart(new THREE.BoxGeometry(0.18, 0.10, 0.14), paintMat, -0.96, 1.00, 0.52);
-    // Aerofólio discreto traseiro e grade dianteira
+    addPart(new THREE.BoxGeometry(0.18, 0.10, 0.14), paintMat, 0.96, 1.00, 0.50);
+    addPart(new THREE.BoxGeometry(0.18, 0.10, 0.14), paintMat, -0.96, 1.00, 0.50);
+    // Aerofólio discreto traseiro e grade dianteira (posicionada entre os faróis sem sobrepor)
     addPart(new THREE.BoxGeometry(1.66, 0.06, 0.24), darkTrimMat, 0, 1.02, -1.96);
-    addPart(new THREE.BoxGeometry(1.26, 0.20, 0.08), darkTrimMat, 0, 0.66, 2.11, 0, 0, 0, false);
+    addPart(new THREE.BoxGeometry(0.84, 0.18, 0.06), darkTrimMat, 0, 0.67, 2.112, 0, 0, 0, false);
 
     // Faróis dianteiros (+Z) e lanternas traseiras (-Z)
-    addPart(new THREE.BoxGeometry(0.36, 0.14, 0.08), headlightMat, 0.64, 0.78, 2.11, 0, 0, 0, false);
-    addPart(new THREE.BoxGeometry(0.36, 0.14, 0.08), headlightMat, -0.64, 0.78, 2.11, 0, 0, 0, false);
+    addPart(new THREE.BoxGeometry(0.34, 0.13, 0.06), headlightMat, 0.66, 0.78, 2.115, 0, 0, 0, false);
+    addPart(new THREE.BoxGeometry(0.34, 0.13, 0.06), headlightMat, -0.66, 0.78, 2.115, 0, 0, 0, false);
     addPart(new THREE.BoxGeometry(1.68, 0.13, 0.08), taillightMat, 0, 0.80, -2.09, 0, 0, 0, false);
 
     // Feixes de farol noturnos sobre o asfalto
@@ -362,7 +374,10 @@
         camLabel: state.camView === 'chase' ? 'Câmera: 3ª Pessoa' : 'Câmera: Capô',
         onRoad: state.onRoad,
         isBridge: state.isBridge,
-        colorName: CAR_PALETTE[colorIdx].name
+        colorName: CAR_PALETTE[colorIdx].name,
+        accelerating: Boolean(state.accelerating),
+        turbo: Boolean(state.turbo),
+        drifting: Boolean(state.drifting)
       };
     }
 
@@ -381,8 +396,12 @@
           toggleCameraView();
         } else if (e.code === 'KeyV') {
           cycleCarColor();
+          if (window.MiniSkylines.audio) window.MiniSkylines.audio.playUiClick();
         } else if (e.code === 'KeyR') {
           placeOnNearestRoadOrGround(state.x, state.z);
+          if (window.MiniSkylines.audio) window.MiniSkylines.audio.playSnap();
+        } else if (e.code === 'KeyE' || e.code === 'KeyH') {
+          if (window.MiniSkylines.audio) window.MiniSkylines.audio.playCarHorn();
         }
       });
 
@@ -468,6 +487,9 @@
         (keys.has('KeyD') || keys.has('ArrowRight') || virtualInput.right ? 1 : 0);
       const handbrake = keys.has('Space') || virtualInput.handbrake;
       const turbo = keys.has('ShiftLeft') || keys.has('ShiftRight') || virtualInput.turbo;
+      state.accelerating = accelInput !== 0 && !handbrake;
+      state.turbo = turbo && Math.abs(state.speed) > 1.5;
+      state.drifting = (handbrake && Math.abs(state.speed) > 3.5) || (Math.abs(steerInput) > 0 && Math.abs(state.speed) > 20.0);
 
       const maxForward = state.onRoad ? (turbo ? 38.0 : 28.0) : turbo ? 22.0 : 16.5;
       const maxReverse = -10.5;
@@ -522,6 +544,9 @@
       const nextSurf = sampleDriveSurface(nextX, nextZ);
       if (!nextSurf.onRoad && nextSurf.y < world.WATER_LEVEL - 0.12) {
         // Borda d'água segura (não deixa o carro afundar no rio/lago/mar)
+        if (Math.abs(state.speed) > 2.2 && window.MiniSkylines.audio) {
+          window.MiniSkylines.audio.playCarBump();
+        }
         state.speed *= -0.25;
       } else {
         state.x = nextX;

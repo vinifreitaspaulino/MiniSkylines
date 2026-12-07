@@ -15,7 +15,7 @@
   <div id="loading-overlay">
     <div class="loader-card">
       <div class="loader-brand">MINI<span>SKYLINES</span></div>
-      <div class="loader-subtitle">Gerando vale fluvial, shaders atmosféricos e vegetação procedural...</div>
+      <div class="loader-subtitle" id="loader-subtitle">Gerando vale fluvial, shaders atmosféricos e vegetação procedural...</div>
       <div class="loader-bar"><div class="loader-bar-fill" id="loader-fill"></div></div>
     </div>
   </div>
@@ -26,7 +26,13 @@
     <header class="hud-top">
       <div class="glass-pill city-badge">
         <span class="city-dot"></span>
-        <span class="city-name">Vale do Rio Claro</span>
+        <button type="button" class="city-name city-name-btn" id="city-name-btn" title="Clique para renomear a cidade ou gerenciar saves">
+          <span id="city-name-text">Vale do Rio Claro</span>
+          <svg class="city-edit-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+        </button>
         <span class="city-divider"></span>
         <span class="weather-info" id="weather-label" title="Temperatura e condição atmosférica">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
@@ -90,6 +96,38 @@
               <path d="M12 2v2m0 16v2M2 12h2m16 0h2"></path>
             </svg>
           </button>
+          <button class="glass-icon-btn mobile-extra" id="btn-perf" title="Modo Desempenho: reduz uso de GPU/CPU (~32 FPS, sem sombras, menor escala)" aria-pressed="false" aria-label="Alternar Modo Desempenho">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a10 10 0 1 0 10 10"></path>
+              <path d="M12 12l5-5"></path>
+              <circle cx="12" cy="12" r="2"></circle>
+              <path d="M19 3l2 2-2 2"></path>
+            </svg>
+          </button>
+          <button class="glass-icon-btn mobile-extra" id="btn-audio" title="Ativar/Silenciar som (M)" aria-pressed="false" aria-label="Ativar ou silenciar som">
+            <svg class="icon-sound-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg class="icon-sound-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <button class="glass-icon-btn mobile-extra" id="btn-tutorial" title="Como jogar (Tutorial)" aria-label="Abrir tutorial de como jogar">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.8"></path>
+              <circle cx="12" cy="17.2" r="0.7" fill="currentColor" stroke="none"></circle>
+            </svg>
+          </button>
+          <a class="glass-icon-btn mobile-extra" id="btn-github" href="https://github.com/vinifreitaspaulino/MiniSkylines" target="_blank" rel="noopener noreferrer" title="Ver projeto no GitHub" aria-label="Abrir repositório do MiniSkylines no GitHub">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.64-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.35 9.35 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z"></path>
+            </svg>
+          </a>
           <button class="glass-icon-btn mobile-menu-toggle" id="btn-mobile-menu" title="Mais informações e opções" aria-expanded="false" aria-label="Abrir menu com nome da cidade, seed e mais opções">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M4 7h16M4 12h16M4 17h16"></path>
@@ -210,6 +248,121 @@
         </div>
         <p class="newmap-warning">A cidade atual (estradas, prédios, serviços e veículos) será apagada e o orçamento volta para $100.000.</p>
         <button type="button" class="newmap-generate-btn" id="newmap-generate">Gerar Mapa</button>
+      </div>
+    </div>
+
+    <!-- Modal: Gerenciador de Múltiplos Saves & Renomeação de Cidades -->
+    <div class="newmap-backdrop hidden" id="saves-modal" role="dialog" aria-modal="true" aria-labelledby="saves-title">
+      <div class="saves-card glass-panel">
+        <div class="bp-header">
+          <div>
+            <h3 id="saves-title">Cidades Salvas</h3>
+            <p id="saves-subtitle">Salve múltiplas cidades, renomeie e carregue quando quiser</p>
+          </div>
+          <button class="drawer-close" id="saves-close" title="Fechar (Esc)">×</button>
+        </div>
+
+        <div class="saves-form">
+          <label class="newmap-label" for="save-name-input">Nome da Cidade / Save</label>
+          <div class="saves-input-row">
+            <input type="text" id="save-name-input" class="newmap-input" maxlength="36" placeholder="Ex.: Vale do Rio Claro" autocomplete="off" />
+            <button type="button" class="saves-rename-city-btn" id="btn-apply-city-name" title="Aplicar este nome à cidade atual sem criar um novo save">Renomear</button>
+          </div>
+          <div class="saves-primary-actions">
+            <button type="button" class="newmap-generate-btn saves-btn-primary" id="btn-save-new">Salvar Novo</button>
+            <button type="button" class="saves-btn-secondary hidden" id="btn-save-overwrite">Atualizar Save Atual</button>
+          </div>
+        </div>
+
+        <div class="saves-list-header">
+          <span>Saves no Navegador</span>
+          <span class="saves-count-badge" id="saves-count">0</span>
+        </div>
+        <div class="saves-list" id="saves-list" role="list"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Confirmação para Carregar Cidade Exemplo -->
+    <div class="newmap-backdrop hidden" id="example-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="example-confirm-title">
+      <div class="newmap-card glass-panel">
+        <div class="bp-header">
+          <div>
+            <h3 id="example-confirm-title">Carregar Cidade Exemplo?</h3>
+            <p>Substitui o layout atual pela cidade pronta</p>
+          </div>
+          <button class="drawer-close" id="example-confirm-close" title="Fechar (Esc)">×</button>
+        </div>
+        <p class="newmap-warning">Sua cidade atual (estradas, prédios, serviços e veículos) será substituída pela Cidade Exemplo no mapa atual, começando com <b>$50.000</b>.</p>
+        <div class="confirm-actions">
+          <button type="button" class="confirm-btn-cancel" id="example-confirm-cancel">Cancelar</button>
+          <button type="button" class="newmap-generate-btn confirm-btn-ok" id="example-confirm-ok">Carregar Exemplo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Tutorial Rápido e Prático (Como Jogar) -->
+    <div class="newmap-backdrop hidden" id="tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+      <div class="tutorial-card glass-panel">
+        <div class="bp-header">
+          <div>
+            <h3 id="tutorial-title">Como Jogar MiniSkylines</h3>
+            <p>Guia rápido para erguer e gerenciar sua cidade</p>
+          </div>
+          <button class="drawer-close" id="tutorial-close" title="Fechar (Esc)">×</button>
+        </div>
+
+        <ol class="tutorial-steps">
+          <li>
+            <span class="tut-num">1</span>
+            <div>
+              <strong>Construa Estradas</strong>
+              <p>Abra <b>Estradas</b> (<kbd>R</kbd>), toque/clique no início e depois no destino. Use <b>Curva</b> (<kbd>C</kbd>) para vias curvas — pontes surgem sozinhas sobre a água.</p>
+            </div>
+          </li>
+          <li>
+            <span class="tut-num">2</span>
+            <div>
+              <strong>Pinte Zonas RCI</strong>
+              <p>Em <b>Zoneamento</b> (<kbd>Z</kbd>), pinte os lotes ao lado das ruas: <span class="tut-r">Residencial</span>, <span class="tut-c">Comercial</span> e <span class="tut-i">Industrial</span>. Os prédios crescem conforme as barras RCI.</p>
+            </div>
+          </li>
+          <li>
+            <span class="tut-num">3</span>
+            <div>
+              <strong>Forneça Energia &amp; Água</strong>
+              <p>Coloque uma usina (Eólica, Solar, Termelétrica ou Geotérmica) e uma <b>Torre de Água</b> junto às ruas. A própria rede viária leva energia e água aos prédios.</p>
+            </div>
+          </li>
+          <li>
+            <span class="tut-num">4</span>
+            <div>
+              <strong>Serviços &amp; Orçamento</strong>
+              <p>Adicione <b>Clínica</b>, <b>Delegacia</b> e <b>Parque</b> para evoluir prédios até o Nível 3. Clique no <b>Tesouro</b> para acompanhar impostos, despesas e saldo por minuto.</p>
+            </div>
+          </li>
+          <li>
+            <span class="tut-num">5</span>
+            <div>
+              <strong>Paisagismo, Saves &amp; Modo Dirigir</strong>
+              <p>Esculpa morros e lagos em <b>Paisagismo</b> (<kbd>T</kbd>), salve várias cidades em <b>Salvar/Carregar</b> e clique no ícone do carro (<kbd>F</kbd>) para dirigir pela cidade.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="tutorial-controls-grid">
+          <div class="tut-ctrl-box">
+            <span class="tut-ctrl-title">No PC</span>
+            <p><kbd>Botão Dir.</kbd> Girar • <kbd>WASD</kbd>/<kbd>Meio</kbd> Mover • <kbd>Scroll</kbd> Zoom • <kbd>Espaço</kbd> Pausar • <kbd>1/2/3</kbd> Velocidade • <kbd>Esc</kbd> Cancelar</p>
+          </div>
+          <div class="tut-ctrl-box">
+            <span class="tut-ctrl-title">No Celular</span>
+            <p><b>1 dedo</b> move ou constrói • <b>2 dedos</b> zoom/gira • <b>3 dedos</b> inclina a câmera • Menu <b>☰</b> abre saves, seed e opções</p>
+          </div>
+        </div>
+
+        <div class="tutorial-footer">
+          <button type="button" class="newmap-generate-btn" id="tutorial-ok">Entendi, vamos construir!</button>
+        </div>
       </div>
     </div>
 
@@ -425,6 +578,7 @@
 
   <!-- Módulos procedurais puros (compatíveis com file:// e servidores HTTP) -->
   <script src="js/noise.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/shaders.js"></script>
   <script src="js/world.js"></script>
   <script src="js/assets.js"></script>
