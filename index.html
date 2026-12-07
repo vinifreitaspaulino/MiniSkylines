@@ -139,6 +139,20 @@
               <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.64-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.35 9.35 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z"></path>
             </svg>
           </a>
+          <button class="glass-icon-btn mobile-extra" id="btn-fullscreen" title="Alternar Tela Cheia (F11)" aria-pressed="false" aria-label="Alternar Tela Cheia">
+            <svg class="icon-fs-enter" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg class="icon-fs-exit" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
           <button class="glass-icon-btn mobile-menu-toggle" id="btn-mobile-menu" title="Mais informações e opções" aria-expanded="false" aria-label="Abrir menu com nome da cidade, seed e mais opções">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M4 7h16M4 12h16M4 17h16"></path>
@@ -274,6 +288,12 @@
           <option value="alpine">Cordilheira Alpina</option>
           <option value="bay">Baía &amp; Ilha Fluvial</option>
         </select>
+        <label class="newmap-label" for="newmap-size">Tamanho do Mapa</label>
+        <select id="newmap-size" class="newmap-select">
+          <option value="1" selected>Padrão (1x — 640 × 640m)</option>
+          <option value="2">Grande (2x — 1280 × 1280m)</option>
+          <option value="4">Gigante (4x — 2560 × 2560m)</option>
+        </select>
         <label class="newmap-label" for="newmap-seed-input">Seed</label>
         <div class="newmap-input-row">
           <input type="text" id="newmap-seed-input" class="newmap-input" maxlength="32" placeholder="Ex.: VALE-01 ou 849201 (vazio = aleatória)" autocomplete="off" spellcheck="false" />
@@ -342,6 +362,37 @@
       </div>
     </div>
 
+    <!-- Modal: Escolha Inicial de Modo Gráfico (Desempenho vs Qualidade) -->
+    <div class="newmap-backdrop hidden" id="perf-choice-modal" role="dialog" aria-modal="true" aria-labelledby="perf-choice-title">
+      <div class="perf-choice-card glass-panel">
+        <div class="bp-header">
+          <div>
+            <h3 id="perf-choice-title">Escolha o Modo Gráfico</h3>
+            <p>O jogo iniciou no <b>Modo Desempenho</b> para rodar leve desde o primeiro acesso. Escolha qual modo deseja usar:</p>
+          </div>
+        </div>
+        <div class="perf-options-grid">
+          <button type="button" class="perf-option-btn perf-eco" id="btn-choose-perf">
+            <div class="perf-opt-head">
+              <strong>Modo Desempenho</strong>
+              <span class="perf-opt-badge eco">Ativo agora</span>
+            </div>
+            <p class="perf-opt-specs">~32 FPS • Sem sombras dinâmicas • Menor uso de GPU/CPU</p>
+            <span class="perf-opt-desc">Ideal para notebooks, celulares e economizar bateria.</span>
+          </button>
+          <button type="button" class="perf-option-btn perf-quality" id="btn-choose-quality">
+            <div class="perf-opt-head">
+              <strong>Modo Qualidade</strong>
+              <span class="perf-opt-badge quality">Visual Completo</span>
+            </div>
+            <p class="perf-opt-specs">60 FPS • Sombras em tempo real • Resolução máxima</p>
+            <span class="perf-opt-desc">Ideal para PCs com placa de vídeo dedicada.</span>
+          </button>
+        </div>
+        <p class="perf-choice-note">Sua escolha ficará salva automaticamente. Você pode trocar a qualquer momento no botão de velocímetro na barra superior.</p>
+      </div>
+    </div>
+
     <!-- Modal: Tutorial Rápido e Prático (Como Jogar) -->
     <div class="newmap-backdrop hidden" id="tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
       <div class="tutorial-card glass-panel">
@@ -372,7 +423,7 @@
             <span class="tut-num">3</span>
             <div>
               <strong>Forneça Energia &amp; Água</strong>
-              <p>Coloque uma usina (Eólica, Solar, Termelétrica ou Geotérmica) e uma <b>Torre de Água</b> junto às ruas. A própria rede viária leva energia e água aos prédios.</p>
+              <p>Coloque usinas (Eólica, Solar, Termelétrica ou Geotérmica) e <b>Torres de Água</b> no terreno. Energia e água <b>não são conectadas à rede viária</b> — basta produzir capacidade (MW e m³) suficiente para abastecer toda a cidade.</p>
             </div>
           </li>
           <li>
@@ -398,7 +449,7 @@
           </div>
           <div class="tut-ctrl-box">
             <span class="tut-ctrl-title">No Celular</span>
-            <p><b>1 dedo</b> move ou constrói • <b>2 dedos</b> zoom/gira • <b>3 dedos</b> inclina a câmera • Menu <b>☰</b> abre saves, seed e opções</p>
+            <p><b>1 dedo</b> move ou constrói • <b>2 dedos</b> zoom/gira • <b>2 dedos ↑↓</b> inclina a câmera • Menu <b>☰</b> abre saves, seed e opções</p>
           </div>
         </div>
 
@@ -585,12 +636,14 @@
     <div class="drive-top-bar glass-pill">
       <span class="drive-badge">Modo Dirigir</span>
       <span class="pill-sep"></span>
-      <span class="drive-controls-hint"><kbd>WASD</kbd> Dirigir • <kbd>Shift</kbd> Turbo • <kbd>Espaço</kbd> Freio de Mão • <kbd>C</kbd> Câmera • <kbd>V</kbd> Cor • <kbd>R</kbd> Estrada</span>
-      <span class="gp-drive-hint" aria-hidden="true"><span class="gp-prompt gp-bumper">RT</span> Acelerar • <span class="gp-prompt gp-bumper">LT</span> Ré • <span class="gp-prompt gp-bumper">LS</span> Virar • <span class="gp-prompt gp-a">A</span> Turbo • <span class="gp-prompt gp-x">X</span> Freio • <span class="gp-prompt gp-y">Y</span> Câmera • <span class="gp-prompt gp-b">B</span> Sair</span>
+      <span class="drive-controls-hint" id="drive-controls-hint"><kbd>WASD</kbd> Pilotar • <kbd>Shift</kbd> Turbo/Subir • <kbd>Espaço</kbd> Freio/Descer • <kbd>Q/E</kbd> Rolamento • <kbd>Tab</kbd> Veículo • <kbd>C</kbd> Câmera</span>
+      <span class="gp-drive-hint" aria-hidden="true"><span class="gp-prompt gp-bumper">RT</span> Acelerar • <span class="gp-prompt gp-bumper">LT</span> Ré • <span class="gp-prompt gp-bumper">LS</span> Virar / Subir-Descer (Avião) • <span class="gp-prompt gp-a">A</span> Turbo • <span class="gp-prompt gp-x">X</span> Freio • <span class="gp-prompt gp-bumper">▲▼</span> Rolar • <span class="gp-prompt gp-bumper">◀▶</span> Veículo • <span class="gp-prompt gp-b">B</span> Sair</span>
       <span class="pill-sep drive-hint-sep"></span>
-      <button type="button" class="pill-action-btn" id="btn-drive-color" title="Trocar cor do carro (V)">Cor</button>
+      <button type="button" class="pill-action-btn accent" id="btn-drive-vehicle" title="Alternar tipo de veículo (Tab)">Veículo: Sedan</button>
       <span class="pill-sep"></span>
-      <button type="button" class="pill-action-btn" id="btn-drive-reset" title="Voltar à estrada mais próxima (R)">Estrada</button>
+      <button type="button" class="pill-action-btn" id="btn-drive-color" title="Trocar cor do veículo (V)">Cor</button>
+      <span class="pill-sep"></span>
+      <button type="button" class="pill-action-btn" id="btn-drive-reset" title="Reposicionar veículo (R)">Reposicionar</button>
       <span class="pill-sep"></span>
       <button type="button" class="pill-action-btn accent" id="btn-drive-cam">Câmera (C)</button>
       <span class="pill-sep"></span>

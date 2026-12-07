@@ -158,11 +158,31 @@
     'COLINA', 'PLANALTO', 'MARGEM', 'CEDRO', 'IPE', 'NEBLINA', 'ALVORADA', 'PRAIA', 'CHAPADA', 'VEREDA'
   ];
 
-  // Seed legível aleatória (ex.: "SERRA-4821")
-  function randomReadableSeed() {
+  const SEED_WORDS_LARGE = [
+    'PLANALTO', 'CHAPADA', 'ESTUARIO', 'MIRANTE', 'ALVORADA', 'CERRADO',
+    'CANYON', 'PAMPAS', 'CRISTA', 'VEREDAO', 'BALSAMO', 'CORDEIRA'
+  ];
+
+  const SEED_WORDS_GIANT = [
+    'CONTINENTE', 'ALTIPLANO', 'CORDILHEIRA', 'PANTANAL', 'PATAGONIA', 'HORIZONTE',
+    'ARQUIPELAGO', 'COLOSSO', 'OCEANICA', 'IMPERIO', 'AMAZONIA', 'METROPOL'
+  ];
+
+  // Seed legível aleatória específica por escala:
+  // 1x: "SERRA-4821" | 2x: "CHAPADA-2X4821" | 4x: "HORIZONTE-4X9104"
+  function randomReadableSeed(mapScale = 1) {
     const r = Math.random;
-    const word = SEED_WORDS[Math.floor(r() * SEED_WORDS.length)];
+    const scale = Number(mapScale);
     const num = String(Math.floor(r() * 9000) + 1000);
+    if (scale === 4) {
+      const word = SEED_WORDS_GIANT[Math.floor(r() * SEED_WORDS_GIANT.length)];
+      return `${word}-4X${num}`;
+    }
+    if (scale === 2) {
+      const word = SEED_WORDS_LARGE[Math.floor(r() * SEED_WORDS_LARGE.length)];
+      return `${word}-2X${num}`;
+    }
+    const word = SEED_WORDS[Math.floor(r() * SEED_WORDS.length)];
     return `${word}-${num}`;
   }
 

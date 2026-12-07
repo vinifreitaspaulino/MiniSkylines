@@ -236,8 +236,11 @@
             backward: ltVal > 0.08,
             left: moveX < -0.18,
             right: moveX > 0.18,
+            moveY,
             turbo: Boolean(currPressed[cfg.buttons.confirm]),
             handbrake: Boolean(currPressed[cfg.buttons.demolish]),
+            rollLeft: Boolean(currPressed[cfg.buttons.dpadUp]),
+            rollRight: Boolean(currPressed[cfg.buttons.dpadDown]),
             lookX,
             lookY,
             dt
@@ -248,6 +251,8 @@
         if (justPressed(cfg.buttons.nextCategory) && handlers.onDriveColor) handlers.onDriveColor();
         if (justPressed(cfg.buttons.prevCategory) && handlers.onDriveReset) handlers.onDriveReset();
         if (justPressed(cfg.buttons.resetCamera) && handlers.onDriveHorn) handlers.onDriveHorn();
+        if (justPressed(cfg.buttons.dpadLeft) && handlers.onDriveVehicle) handlers.onDriveVehicle(-1);
+        if (justPressed(cfg.buttons.dpadRight) && handlers.onDriveVehicle) handlers.onDriveVehicle(1);
       } else if (inPhotoMode) {
         // Modo Foto: permite enquadrar a câmera normalmente, A salva PNG HD, B sai
         if (handlers.onCameraInput) {

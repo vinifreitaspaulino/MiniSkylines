@@ -295,7 +295,6 @@
        Distribuição Natural Determinística pela Seed (bosques, clareiras e margens)
        ---------------------------------------------------------------------- */
     const { SimplexNoise2D } = window.MiniSkylines.Noise;
-    const halfBound = world.WORLD_SIZE * 0.465;
 
     const sharedGeometries = {
       spruce: buildSpruceGeometry(),
@@ -307,6 +306,7 @@
     };
 
     function scatterNatureForSeed(seedHash) {
+      const halfBound = world.WORLD_SIZE * 0.465;
       const srng = createRNG((seedHash ^ 0x5bd1e995) >>> 0);
       const forestNoise = new SimplexNoise2D(Math.floor(srng() * 2147483647));
       const meadowNoise = new SimplexNoise2D(Math.floor(srng() * 2147483647));

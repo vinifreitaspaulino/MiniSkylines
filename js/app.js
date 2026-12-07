@@ -47,10 +47,19 @@
     if (loaderFill) loaderFill.style.width = '38%';
 
     const PERF_STORAGE_KEY = 'miniskylines_perf_mode_v1';
-    let perfMode = false;
+    let perfMode = true;
+    let isFirstVisitPerfPrompt = false;
     try {
-      perfMode = localStorage.getItem(PERF_STORAGE_KEY) === '1';
-    } catch (_) {}
+      const savedPerf = localStorage.getItem(PERF_STORAGE_KEY);
+      if (savedPerf === null) {
+        perfMode = true; // Primeira visita: inicia no Modo Desempenho até o jogador escolher
+        isFirstVisitPerfPrompt = true;
+      } else {
+        perfMode = savedPerf === '1';
+      }
+    } catch (_) {
+      perfMode = true;
+    }
 
     function getTargetPixelRatio() {
       return perfMode ? 0.82 : Math.min(window.devicePixelRatio || 1, 1.25);
@@ -336,6 +345,14 @@
 
     let persistence = null;
 
+    function syncWorldCameraAndFog() {
+      const scale = world.getMapScale ? world.getMapScale() : 1;
+      if (camCtrl && camCtrl.syncWorldBounds) camCtrl.syncWorldBounds();
+      if (scene && scene.fog && scene.fog.isFogExp2) {
+        scene.fog.density = fogDensity / Math.sqrt(scale);
+      }
+    }
+
     function exitDriveMode() {
       if (!driveSystem || !driveSystem.isActive()) return;
       const pos = driveSystem.exit();
@@ -356,6 +373,9 @@
       },
       onTogglePerfMode: () => {
         applyPerformanceMode(!perfMode, true);
+      },
+      onChoosePerfMode: (usePerf) => {
+        applyPerformanceMode(Boolean(usePerf), true, true);
       },
       onToggleMute: () => {
         if (!audio) return;
@@ -432,6 +452,7 @@
         runWithLoading(label, () => {
           const res = persistence.loadCity(slotId);
           if (res.ok) {
+            syncWorldCameraAndFog();
             syncDayNightLighting(hud.simState.minutesOfDay / 60, true);
             camCtrl.resetView();
             raycastDirty = true;
@@ -473,6 +494,7 @@
         runWithLoading('Carregando cidade salva...', () => {
           const res = persistence.loadCity();
           if (res.ok) {
+            syncWorldCameraAndFog();
             syncDayNightLighting(hud.simState.minutesOfDay / 60, true);
             camCtrl.resetView();
             raycastDirty = true;
@@ -495,17 +517,19 @@
           hud.showToast('Cidade Exemplo carregada nos dois lados do rio!');
         });
       },
-      onGenerateNewMap: (seedInput) => {
+      onGenerateNewMap: (seedInput, mapScale = 1) => {
         if (!persistence) return;
         resetActiveSubAction(true);
         hud.closeCategory();
         runWithLoading('Gerando novo relevo, rio e florestas procedurais...', () => {
-          const res = persistence.generateNewMap(seedInput);
+          const res = persistence.generateNewMap(seedInput, null, mapScale);
+          syncWorldCameraAndFog();
           syncDayNightLighting(hud.simState.minutesOfDay / 60, true);
           camCtrl.resetView();
           raycastDirty = true;
           if (audio) audio.playLoadComplete();
-          hud.showToast(`Novo mapa • ${res.archetypeName} • Seed: ${res.seed} (${res.buildablePct}% edificável)`);
+          const sizeTag = res.mapScale > 1 ? ` (${res.mapScale}x)` : '';
+          hud.showToast(`Novo mapa${sizeTag} • ${res.archetypeName} • Seed: ${res.seed} (${res.buildablePct}% edificável)`);
         });
       },
       onEnterDriveMode: () => {
@@ -515,11 +539,19 @@
         camCtrl.setEnabled(false);
         hud.setDriveMode(true);
         driveSystem.enter(camCtrl.state.curX, camCtrl.state.curZ);
-        if (audio) audio.playCarStart();
+        if (audio) audio.playCarStart(driveSystem.state.vehicleType);
         requestShadowUpdate();
       },
       onExitDriveMode: () => {
         exitDriveMode();
+      },
+      onDriveVehicle: (dir = 1) => {
+        if (!driveSystem || !driveSystem.isActive()) return;
+        const res = driveSystem.cycleVehicleType(dir);
+        if (res && res.ok) {
+          hud.showToast(`Veículo: ${res.name}`);
+          requestShadowUpdate();
+        }
       },
       onToggleDriveCam: () => {
         if (driveSystem) driveSystem.toggleCameraView();
@@ -1349,11 +1381,13 @@
 
     let minFrameIntervalMs = perfMode ? 1000 / 32 : 1000 / 60;
 
-    function applyPerformanceMode(enabled, notify = false) {
+    function applyPerformanceMode(enabled, notify = false, save = true) {
       perfMode = Boolean(enabled);
-      try {
-        localStorage.setItem(PERF_STORAGE_KEY, perfMode ? '1' : '0');
-      } catch (_) {}
+      if (save) {
+        try {
+          localStorage.setItem(PERF_STORAGE_KEY, perfMode ? '1' : '0');
+        } catch (_) {}
+      }
 
       minFrameIntervalMs = perfMode ? 1000 / 32 : 1000 / 60;
       renderer.setPixelRatio(getTargetPixelRatio());
@@ -1386,7 +1420,7 @@
     }
 
     if (perfMode) {
-      applyPerformanceMode(true, false);
+      applyPerformanceMode(true, false, !isFirstVisitPerfPrompt);
     } else if (hud.setPerfModeState) {
       hud.setPerfModeState(false);
     }
@@ -1414,6 +1448,12 @@
     renderer.render(scene, camCtrl.camera);
     requestAnimationFrame(() => {
       if (loadingOverlay) loadingOverlay.classList.add('fade-out');
+      if (isFirstVisitPerfPrompt && hud.openPerfChoiceModal) {
+        hud.openPerfChoiceModal(true);
+        if (gamepadCtrl && gamepadCtrl.isActive()) {
+          hud.syncModalGamepadFocus();
+        }
+      }
     });
 
     if (window.MiniSkylines.Gamepad) {
@@ -1574,12 +1614,15 @@
         onResetCamera: () => camCtrl.resetView(),
         onDriveUpdate: (d) => {
           if (!driveSystem) return;
+          const isPlane = driveSystem.state.vehicleType === 'plane';
           driveSystem.setVirtualControl('forward', d.forward);
           driveSystem.setVirtualControl('backward', d.backward);
           driveSystem.setVirtualControl('left', d.left);
           driveSystem.setVirtualControl('right', d.right);
-          driveSystem.setVirtualControl('turbo', d.turbo);
-          driveSystem.setVirtualControl('handbrake', d.handbrake);
+          driveSystem.setVirtualControl('turbo', isPlane ? d.moveY < -0.18 : d.turbo);
+          driveSystem.setVirtualControl('handbrake', isPlane ? d.moveY > 0.18 : d.handbrake);
+          driveSystem.setVirtualControl('rollLeft', Boolean(d.rollLeft));
+          driveSystem.setVirtualControl('rollRight', Boolean(d.rollRight));
           driveSystem.applyOrbitInput(d.lookX, d.lookY, d.dt);
         },
         onDriveToggleCam: () => {
@@ -1593,10 +1636,23 @@
           }
         },
         onDriveReset: () => {
-          if (driveSystem) driveSystem.placeOnNearestRoadOrGround();
+          if (!driveSystem || !driveSystem.isActive()) return;
+          driveSystem.placeOnNearestRoadOrGround(driveSystem.state.x, driveSystem.state.z);
+          if (audio) audio.playSnap();
+          hud.showToast('Veículo reposicionado');
         },
         onDriveHorn: () => {
-          if (audio && audio.playCarHorn) audio.playCarHorn();
+          if (audio && audio.playCarHorn) {
+            audio.playCarHorn(driveSystem ? driveSystem.state.vehicleType : 'sedan');
+          }
+        },
+        onDriveVehicle: (dir) => {
+          if (!driveSystem || !driveSystem.isActive()) return;
+          const res = driveSystem.cycleVehicleType(dir);
+          if (res && res.ok) {
+            hud.showToast(`Veículo: ${res.name}`);
+            requestShadowUpdate();
+          }
         }
       });
       gamepadCtrl.start();

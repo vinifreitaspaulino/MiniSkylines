@@ -263,11 +263,15 @@
     const btnPhotoExit = document.getElementById('btn-photo-exit');
     const photoExitBar = document.getElementById('photo-exit-bar');
     const driveHud = document.getElementById('drive-hud');
+    const btnDriveVehicle = document.getElementById('btn-drive-vehicle');
     const btnDriveColor = document.getElementById('btn-drive-color');
     const btnDriveReset = document.getElementById('btn-drive-reset');
     const btnDriveCam = document.getElementById('btn-drive-cam');
     const btnDriveExit = document.getElementById('btn-drive-exit');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
     const driveTouchBtns = document.querySelectorAll('.drive-touch-btn');
+    const driveTouchTurboBtn = document.querySelector('.drive-touch-btn.turbo');
+    const driveTouchBrakeBtn = document.querySelector('.drive-touch-btn.brake');
     const driveSpeedVal = document.getElementById('drive-speed-val');
     const driveCamLabel = document.getElementById('drive-cam-label');
     const seedValueEl = document.getElementById('seed-value');
@@ -275,6 +279,7 @@
     const newMapModal = document.getElementById('newmap-modal');
     const newMapClose = document.getElementById('newmap-close');
     const newMapStyle = document.getElementById('newmap-style');
+    const newMapSize = document.getElementById('newmap-size');
     const newMapInput = document.getElementById('newmap-seed-input');
     const newMapDice = document.getElementById('newmap-dice');
     const newMapGenerate = document.getElementById('newmap-generate');
@@ -616,6 +621,36 @@
       }
     }
 
+    const perfChoiceModal = document.getElementById('perf-choice-modal');
+    const btnChoosePerf = document.getElementById('btn-choose-perf');
+    const btnChooseQuality = document.getElementById('btn-choose-quality');
+    let perfChoiceModalOpen = false;
+
+    function openPerfChoiceModal(open = true) {
+      perfChoiceModalOpen = Boolean(open);
+      if (!perfChoiceModal) return;
+      perfChoiceModal.classList.toggle('hidden', !perfChoiceModalOpen);
+      if (perfChoiceModalOpen) {
+        if (tutorialModalOpen) openTutorialModal(false);
+        if (savesModalOpen) openSavesModal(false);
+        if (newMapModalOpen) openNewMapModal(false);
+        if (exampleConfirmOpen) openExampleConfirmModal(false);
+      }
+    }
+
+    if (btnChoosePerf) {
+      btnChoosePerf.addEventListener('click', () => {
+        openPerfChoiceModal(false);
+        if (callbacks.onChoosePerfMode) callbacks.onChoosePerfMode(true);
+      });
+    }
+    if (btnChooseQuality) {
+      btnChooseQuality.addEventListener('click', () => {
+        openPerfChoiceModal(false);
+        if (callbacks.onChoosePerfMode) callbacks.onChoosePerfMode(false);
+      });
+    }
+
     function openNewMapModal(open = true) {
       newMapModalOpen = Boolean(open);
       if (!newMapModal) return;
@@ -625,6 +660,7 @@
         if (savesModalOpen) openSavesModal(false);
         if (exampleConfirmOpen) openExampleConfirmModal(false);
         if (newMapStyle) newMapStyle.value = '';
+        if (newMapSize) newMapSize.value = '1';
         if (newMapInput) {
           newMapInput.value = '';
           requestAnimationFrame(() => newMapInput.focus());
@@ -632,6 +668,7 @@
       } else {
         if (newMapInput) newMapInput.blur();
         if (newMapStyle) newMapStyle.blur();
+        if (newMapSize) newMapSize.blur();
       }
     }
 
@@ -666,6 +703,12 @@
       if (!tel) return;
       if (driveSpeedVal) driveSpeedVal.textContent = String(tel.speedKmh || 0);
       if (driveCamLabel) driveCamLabel.textContent = tel.camLabel || 'Câmera: 3ª Pessoa';
+      if (btnDriveVehicle && tel.vehicleName) {
+        btnDriveVehicle.textContent = `Veículo: ${tel.vehicleName}`;
+      }
+      const isPlane = tel.vehicleType === 'plane';
+      if (driveTouchTurboBtn) driveTouchTurboBtn.textContent = isPlane ? 'SUBIR' : 'TURBO';
+      if (driveTouchBrakeBtn) driveTouchBrakeBtn.textContent = isPlane ? 'DESCER' : 'FREIO';
     }
 
     function setTimePhaseLabel(label) {
@@ -995,15 +1038,23 @@
       const Noise = window.MiniSkylines.Noise;
       const World = window.MiniSkylines.World;
       const style = newMapStyle ? newMapStyle.value : '';
+      const scale = newMapSize ? Number(newMapSize.value) || 1 : 1;
       if (style && World && World.findSeedForArchetype) {
-        return World.findSeedForArchetype(style);
+        return World.findSeedForArchetype(style, scale);
       }
-      return Noise && Noise.randomReadableSeed ? Noise.randomReadableSeed() : String(Date.now());
+      return Noise && Noise.randomReadableSeed ? Noise.randomReadableSeed(scale) : String(Date.now());
     }
 
     if (newMapStyle) {
       newMapStyle.addEventListener('change', () => {
         if (newMapStyle.value && newMapInput) {
+          newMapInput.value = pickRandomSeedForSelection();
+        }
+      });
+    }
+    if (newMapSize) {
+      newMapSize.addEventListener('change', () => {
+        if (newMapInput) {
           newMapInput.value = pickRandomSeedForSelection();
         }
       });
@@ -1019,8 +1070,9 @@
     function submitNewMap() {
       const typed = newMapInput ? newMapInput.value.trim() : '';
       const seed = typed || pickRandomSeedForSelection();
+      const mapScale = newMapSize ? Number(newMapSize.value) || 1 : 1;
       openNewMapModal(false);
-      if (callbacks.onGenerateNewMap) callbacks.onGenerateNewMap(seed);
+      if (callbacks.onGenerateNewMap) callbacks.onGenerateNewMap(seed, mapScale);
     }
     if (newMapGenerate) newMapGenerate.addEventListener('click', submitNewMap);
     if (newMapInput) {
@@ -1166,10 +1218,41 @@
       });
     }
     if (btnDrive) btnDrive.addEventListener('click', () => { toggleMobileMenu(false); if (callbacks.onEnterDriveMode) callbacks.onEnterDriveMode(); });
+    if (btnDriveVehicle) btnDriveVehicle.addEventListener('click', () => callbacks.onDriveVehicle && callbacks.onDriveVehicle(1));
     if (btnDriveColor) btnDriveColor.addEventListener('click', () => callbacks.onDriveColor && callbacks.onDriveColor());
     if (btnDriveReset) btnDriveReset.addEventListener('click', () => callbacks.onDriveReset && callbacks.onDriveReset());
     if (btnDriveCam) btnDriveCam.addEventListener('click', () => callbacks.onToggleDriveCam && callbacks.onToggleDriveCam());
     if (btnDriveExit) btnDriveExit.addEventListener('click', () => callbacks.onExitDriveMode && callbacks.onExitDriveMode());
+
+    function syncFullscreenBtn() {
+      if (!btnFullscreen) return;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btnFullscreen.classList.toggle('active', isFs);
+      btnFullscreen.setAttribute('aria-pressed', String(isFs));
+      btnFullscreen.title = isFs ? 'Sair da Tela Cheia (Esc / F11)' : 'Alternar Tela Cheia (F11)';
+    }
+
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener('click', () => {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (isFs) {
+          const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exitFn) exitFn.call(document).catch && exitFn.call(document).catch(() => {});
+        } else {
+          const el = document.documentElement;
+          const reqFn = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (reqFn) {
+            try {
+              const p = reqFn.call(el);
+              if (p && p.catch) p.catch(() => showToast('Tela cheia bloqueada pelo navegador'));
+            } catch (_) {}
+          }
+        }
+      });
+      document.addEventListener('fullscreenchange', syncFullscreenBtn);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
+      syncFullscreenBtn();
+    }
 
     // Botões táteis multi-toque do Modo Dirigir (Pointer Events permitem acelerar + virar juntos)
     driveTouchBtns.forEach((btn) => {
@@ -1233,6 +1316,11 @@
       }
 
       if (e.code === 'Escape') {
+        if (perfChoiceModalOpen) {
+          openPerfChoiceModal(false);
+          if (callbacks.onChoosePerfMode) callbacks.onChoosePerfMode(true);
+          return;
+        }
         if (exampleConfirmOpen) {
           openExampleConfirmModal(false);
           return;
@@ -1383,6 +1471,7 @@
 
     function hasOpenModal() {
       return Boolean(
+        perfChoiceModalOpen ||
         newMapModalOpen ||
         savesModalOpen ||
         tutorialModalOpen ||
@@ -1407,9 +1496,10 @@
       { id: 'btn-perf', label: 'Modo Desempenho' },
       { id: 'btn-audio', label: 'Som / Mudo' },
       { id: 'btn-tutorial', label: 'Tutorial (Como Jogar)' },
-      { id: 'btn-github', label: 'GitHub' }
+      { id: 'btn-github', label: 'GitHub' },
+      { id: 'btn-fullscreen', label: 'Tela Cheia' }
     ];
-    const KEEP_TOPBAR_FOCUS_IDS = new Set(['btn-grid', 'btn-reset-cam', 'btn-perf', 'btn-audio']);
+    const KEEP_TOPBAR_FOCUS_IDS = new Set(['btn-grid', 'btn-reset-cam', 'btn-perf', 'btn-audio', 'btn-fullscreen']);
 
     let topBarFocusActive = false;
     let gpFocusedEl = null;
@@ -1456,6 +1546,7 @@
     }
 
     function getActiveModalElement() {
+      if (perfChoiceModalOpen && perfChoiceModal) return perfChoiceModal;
       if (exampleConfirmOpen && exampleConfirmModal) return exampleConfirmModal;
       if (tutorialModalOpen && tutorialModal) return tutorialModal;
       if (savesModalOpen && savesModal) return savesModal;
@@ -1481,7 +1572,7 @@
       if (gpFocusedEl && focusables.includes(gpFocusedEl)) return;
       // Prioriza o botão principal do modal aberto
       const preferred =
-        modalEl.querySelector('#example-confirm-ok, #tutorial-ok, #newmap-generate, #btn-save-new, #budget-close') ||
+        modalEl.querySelector('#btn-choose-perf, #example-confirm-ok, #tutorial-ok, #newmap-generate, #btn-save-new, #budget-close') ||
         focusables[0];
       setGamepadFocusedElement(isFocusableVisible(preferred) ? preferred : focusables[0]);
     }
@@ -1595,6 +1686,12 @@
     }
 
     function closeTopModal() {
+      if (perfChoiceModalOpen) {
+        openPerfChoiceModal(false);
+        clearGamepadFocus();
+        if (callbacks.onChoosePerfMode) callbacks.onChoosePerfMode(true);
+        return true;
+      }
       if (exampleConfirmOpen) {
         openExampleConfirmModal(false);
         clearGamepadFocus();
@@ -1666,6 +1763,7 @@
       openNewMapModal,
       openSavesModal,
       openTutorialModal,
+      openPerfChoiceModal,
       setAudioMuted,
       setPerfModeState,
       renderSavesList,

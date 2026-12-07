@@ -144,9 +144,10 @@
         : computePopulationFromLots(serializedLots);
 
       return {
-        version: 4,
+        version: 5,
         cityName: finalName,
         seed: world.getSeed ? world.getSeed() : '',
+        mapScale: world.getMapScale ? world.getMapScale() : 1,
         archetypeName: mapStats ? mapStats.archetypeName || '' : '',
         savedAt: Date.now(),
         money: Math.round(hud.simState.money),
@@ -169,9 +170,12 @@
       zoningSystem.clearAll();
       roadSystem.clearAll();
 
-      // 1. Restaura mapa base da seed (índices naturais idênticos)
-      if (data.seed && world.regenerate) {
-        world.regenerate(data.seed);
+      // 1. Restaura mapa base da seed e escala (saves antigos sem mapScale usam 1x = 640m)
+      const targetScale = data.mapScale === 2 || data.mapScale === 4 ? data.mapScale : 1;
+      const curScale = world.getMapScale ? world.getMapScale() : 1;
+      if ((data.seed || curScale !== targetScale) && world.regenerate) {
+        const seedToUse = data.seed || (world.getSeed ? world.getSeed() : '');
+        world.regenerate(seedToUse, targetScale);
         if (assets && assets.regenerate) assets.regenerate();
       } else {
         world.resetTerrainHeights();
@@ -245,14 +249,15 @@
       return true;
     }
 
-    // Gera um mapa procedural virgem a partir de uma seed e limpa completamente a cidade anterior
-    function generateNewMap(seedInput, cityNameInput) {
+    // Gera um mapa procedural virgem a partir de uma seed e escala (1x, 2x ou 4x) e limpa a cidade anterior
+    function generateNewMap(seedInput, cityNameInput, mapScaleInput = 1) {
       activeSaveId = null;
       servicesSystem.clearAll();
       zoningSystem.clearAll();
       roadSystem.clearAll();
 
-      const stats = world.regenerate ? world.regenerate(seedInput) : { seed: '' };
+      const scale = mapScaleInput === 2 || mapScaleInput === 4 ? mapScaleInput : 1;
+      const stats = world.regenerate ? world.regenerate(seedInput, scale) : { seed: '', mapScale: scale };
       if (assets && assets.regenerate) assets.regenerate();
       zoningSystem.syncLotsWithRoads();
 
@@ -328,6 +333,7 @@
           name: finalName,
           savedAt: snap.savedAt,
           seed: snap.seed,
+          mapScale: snap.mapScale || 1,
           archetypeName: snap.archetypeName,
           population: snap.population,
           money: snap.money,

@@ -24,14 +24,14 @@
     return MAP_ARCHETYPES[h % MAP_ARCHETYPES.length];
   }
 
-  function findSeedForArchetype(archId) {
+  function findSeedForArchetype(archId, mapScale = 1) {
     const { randomReadableSeed, hashSeed } = window.MiniSkylines.Noise;
     for (let i = 0; i < 64; i++) {
-      const candidate = randomReadableSeed();
+      const candidate = randomReadableSeed(mapScale);
       const arch = MAP_ARCHETYPES[hashSeed(candidate) % MAP_ARCHETYPES.length];
       if (arch.id === archId) return candidate;
     }
-    return randomReadableSeed();
+    return randomReadableSeed(mapScale);
   }
 
   function createWorld(THREE, renderer, sharedUniforms, initialSeed) {
@@ -60,18 +60,27 @@
     /* ----------------------------------------------------------------------
        Configuração Determinística da Seed (5 Arquétipos Geográficos Distintos!)
        ---------------------------------------------------------------------- */
+    let mapScale = 1;
+    let worldSize = WORLD_SIZE;
+
     function configureSeed(seedInput) {
-      currentSeed = normalizeSeed(seedInput) || randomReadableSeed();
+      currentSeed = normalizeSeed(seedInput) || randomReadableSeed(mapScale);
       currentSeedHash = hashSeed(currentSeed);
       const archetypeObj = MAP_ARCHETYPES[currentSeedHash % MAP_ARCHETYPES.length];
       const arch = archetypeObj.id;
 
-      const rng = createRNG(currentSeedHash);
+      // Em 1x mantém o hash exato (100% compatível com saves antigos); em 2x/4x aplica salt dedicado para terreno único
+      const scaleSalt = mapScale === 4 ? 0x6c8e9cf5 : mapScale === 2 ? 0x3a5f2b19 : 0;
+      const rng = createRNG((currentSeedHash ^ scaleSalt) >>> 0);
       const nextSeedInt = () => Math.floor(rng() * 2147483647);
 
       simplex = new SimplexNoise2D(nextSeedInt());
       detailNoise = new SimplexNoise2D(nextSeedInt());
       massifNoise = new SimplexNoise2D(nextSeedInt());
+
+      const s = mapScale;
+      const featScale = s === 4 ? 1.9 : s === 2 ? 1.38 : 1.0;
+      const freqDiv = s === 4 ? 1.95 : s === 2 ? 1.4 : 1.0;
 
       const isMeander = arch === 'meander';
       const isLakes = arch === 'lakes';
@@ -81,43 +90,48 @@
 
       const coastSides = ['north', 'south', 'east', 'west'];
       const coastSide = isCoastal ? coastSides[Math.floor(rng() * coastSides.length)] : null;
-      const coastPos = isCoastal ? 148 + rng() * 34 : 0;
+      const coastPos = isCoastal ? (148 + rng() * 34) * s : 0;
       const coastPhase = rng() * TAU;
 
-      let riverOffset = (rng() - 0.5) * (isBay ? 34.0 : 76.0);
-      if (coastSide === 'east') riverOffset = -55 - rng() * 45;
-      if (coastSide === 'west') riverOffset = 55 + rng() * 45;
+      let riverOffset = (rng() - 0.5) * (isBay ? 34.0 : 76.0) * s;
+      if (coastSide === 'east') riverOffset = (-55 - rng() * 45) * s;
+      if (coastSide === 'west') riverOffset = (55 + rng() * 45) * s;
 
       const river = {
         offset: riverOffset,
         tilt: (rng() - 0.5) * (isMeander ? 0.28 : 0.18),
-        amp1: isMeander ? 72.0 + rng() * 34.0 : isCoastal ? 24.0 + rng() * 28.0 : 32.0 + rng() * 34.0,
-        freq1: isMeander ? 0.0085 + rng() * 0.0042 : 0.0062 + rng() * 0.004,
+        amp1: (isMeander ? 72.0 + rng() * 34.0 : isCoastal ? 24.0 + rng() * 28.0 : 32.0 + rng() * 34.0) * featScale,
+        freq1: (isMeander ? 0.0085 + rng() * 0.0042 : 0.0062 + rng() * 0.004) / freqDiv,
         phase1: rng() * TAU,
-        amp2: isMeander ? 18.0 + rng() * 18.0 : 9.0 + rng() * 14.0,
-        freq2: isMeander ? 0.0175 + rng() * 0.0075 : 0.0145 + rng() * 0.007,
+        amp2: (isMeander ? 18.0 + rng() * 18.0 : 9.0 + rng() * 14.0) * featScale,
+        freq2: (isMeander ? 0.0175 + rng() * 0.0075 : 0.0145 + rng() * 0.007) / freqDiv,
         phase2: rng() * TAU,
-        meander: isMeander ? 16.0 + rng() * 14.0 : 8.0 + rng() * 11.0,
+        meander: (isMeander ? 16.0 + rng() * 14.0 : 8.0 + rng() * 11.0) * featScale,
         noiseOff: rng() * 200.0,
         baseHW: isLakes ? 15.0 + rng() * 3.5 : isBay ? 18.5 + rng() * 4.0 : 17.5 + rng() * 4.2,
         widthVar: 2.4 + rng() * 2.5,
         depth: 3.5 + rng() * 0.8
       };
 
-      // Lagos naturais (2-3 lagos amplos na Região dos Lagos, ou 1 lago ocasional em outros vales)
+      // Lagos naturais (mais lagos espalhados em mapas 2x e 4x)
       const lakes = [];
-      const lakeCount = isLakes ? 2 + Math.floor(rng() * 2) : rng() < 0.28 && !isCoastal && !isBay ? 1 : 0;
+      const extraLakes = s === 4 ? 3 : s === 2 ? 1 : 0;
+      const lakeCount = isLakes
+        ? 2 + Math.floor(rng() * 2) + extraLakes
+        : rng() < (s > 1 ? 0.45 : 0.28) && !isCoastal && !isBay
+        ? 1 + (s === 4 ? 1 : 0)
+        : 0;
       for (let l = 0; l < lakeCount; l++) {
         for (let attempt = 0; attempt < 48; attempt++) {
-          const lx = (rng() * 2 - 1) * 200;
-          const lz = (rng() * 2 - 1) * 200;
-          const rx = isLakes ? 74 + rng() * 36 : 40 + rng() * 22;
-          const rz = isLakes ? 60 + rng() * 32 : 32 + rng() * 20;
+          const lx = (rng() * 2 - 1) * 200 * s;
+          const lz = (rng() * 2 - 1) * 200 * s;
+          const rx = (isLakes ? 74 + rng() * 36 : 40 + rng() * 22) * featScale;
+          const rz = (isLakes ? 60 + rng() * 32 : 32 + rng() * 20) * featScale;
           const rc = riverCenterRaw(river, lz);
-          if (Math.abs(lx - rc) < Math.max(rx, rz) * 0.42 + 16) continue;
+          if (Math.abs(lx - rc) < Math.max(rx, rz) * 0.42 + 16 * featScale) continue;
           let overlaps = false;
           for (const o of lakes) {
-            if (Math.hypot(o.x - lx, o.z - lz) < (Math.max(o.rx, o.rz) + Math.max(rx, rz)) * 0.72 + 18) {
+            if (Math.hypot(o.x - lx, o.z - lz) < (Math.max(o.rx, o.rz) + Math.max(rx, rz)) * 0.72 + 18 * featScale) {
               overlaps = true;
             }
           }
@@ -137,36 +151,37 @@
       // Baía & Ilha Fluvial Central
       let bayFeature = null;
       if (isBay) {
-        const bz = (rng() - 0.5) * 90;
+        const bz = (rng() - 0.5) * 90 * s;
         const bx = riverCenterRaw(river, bz);
         bayFeature = {
           x: bx,
           z: bz,
-          outerR: 112 + rng() * 28,
-          islandR: 40 + rng() * 10,
+          outerR: (112 + rng() * 28) * featScale,
+          islandR: (40 + rng() * 10) * featScale,
           islandH: 2.0 + rng() * 1.4,
           depth: 4.2 + rng() * 1.1
         };
       }
 
-      // Maciços montanhosos (dramaticamente mais altos na Cordilheira Alpina)
+      // Maciços montanhosos (mais cadeia de montanhas em mapas 2x/4x)
       const massifs = [];
-      const massifCount = isAlpine ? 2 + Math.floor(rng() * 3) : 1 + Math.floor(rng() * 3);
+      const extraMassifs = s === 4 ? 4 : s === 2 ? 2 : 0;
+      const massifCount = (isAlpine ? 2 + Math.floor(rng() * 3) : 1 + Math.floor(rng() * 3)) + extraMassifs;
       for (let m = 0; m < massifCount; m++) {
         for (let attempt = 0; attempt < 28; attempt++) {
           const ang = rng() * TAU;
-          const dist = isAlpine ? 185 + rng() * 100 : 165 + rng() * 110;
+          const dist = (isAlpine ? 185 + rng() * 100 : 165 + rng() * 110) * s;
           const mx = Math.cos(ang) * dist;
           const mz = Math.sin(ang) * dist;
-          if (Math.abs(mx) > 290 || Math.abs(mz) > 290) continue;
-          if (coastSide === 'north' && mz < -coastPos + 70) continue;
-          if (coastSide === 'south' && mz > coastPos - 70) continue;
-          if (coastSide === 'east' && mx > coastPos - 70) continue;
-          if (coastSide === 'west' && mx < -coastPos + 70) continue;
+          if (Math.abs(mx) > 290 * s || Math.abs(mz) > 290 * s) continue;
+          if (coastSide === 'north' && mz < -coastPos + 70 * featScale) continue;
+          if (coastSide === 'south' && mz > coastPos - 70 * featScale) continue;
+          if (coastSide === 'east' && mx > coastPos - 70 * featScale) continue;
+          if (coastSide === 'west' && mx < -coastPos + 70 * featScale) continue;
 
-          const radius = isAlpine ? 64 + rng() * 32 : 48 + rng() * 38;
+          const radius = (isAlpine ? 64 + rng() * 32 : 48 + rng() * 38) * featScale;
           const rc = riverCenterRaw(river, mz);
-          if (Math.abs(mx - rc) < radius + 58) continue;
+          if (Math.abs(mx - rc) < radius + 58 * featScale) continue;
 
           let nearWaterFeature = false;
           for (const lk of lakes) {
@@ -219,7 +234,8 @@
         Math.sin(z * r.freq1 + r.phase1) * r.amp1 +
         Math.cos(z * r.freq2 + r.phase2) * r.amp2 +
         meanderNoise * r.meander;
-      return clamp(raw, -180.0, 180.0);
+      const maxOff = 180.0 * mapScale;
+      return clamp(raw, -maxOff, maxOff);
     }
 
     // Rio principal contínuo cruzando o mapa de borda a borda (Norte -> Sul) com meandro da seed
@@ -239,10 +255,12 @@
         estuaryBonus = smoothstep(95.0, -10.0, distToCoast) * 14.0;
       }
 
+      // Em mapas 2x/4x amplia proporcionalmente a largura do rio para manter margens lisas (1x idêntico aos saves antigos)
+      const widthScale = mapScale === 4 ? 2.4 : mapScale === 2 ? 1.5 : 1.0;
       const halfWidth = clamp(
-        r.baseHW + simplex.noise2D(z * 0.0075 + r.noiseOff, -11.2) * r.widthVar + estuaryBonus,
-        14.5,
-        36.0
+        (r.baseHW + simplex.noise2D(z * 0.0075 + r.noiseOff, -11.2) * r.widthVar + estuaryBonus) * widthScale,
+        14.5 * widthScale,
+        36.0 * widthScale
       );
 
       return {
@@ -289,7 +307,7 @@
       const microUndulation = detailNoise.fbm(x * 0.016, z * 0.016, 3) * 0.55;
 
       // 2. Serras nas bordas (mais altas na Cordilheira Alpina; suprimidas no lado do mar)
-      const half = WORLD_SIZE * 0.5;
+      const half = worldSize * 0.5;
       const radial = Math.max(Math.abs(x), Math.abs(z)) / half;
       const angle = Math.atan2(z, x);
       const sideBias = 1.0 - g.rimBiasAmt * 0.5 * (1.0 + Math.cos(angle - g.rimBiasAngle));
@@ -415,8 +433,8 @@
 
     let heightGrid = null;
     const cols = TERRAIN_SEGMENTS + 1;
-    const halfWorld = WORLD_SIZE * 0.5;
-    const cellSize = WORLD_SIZE / TERRAIN_SEGMENTS;
+    let halfWorld = worldSize * 0.5;
+    let cellSize = worldSize / TERRAIN_SEGMENTS;
 
     function getTerrainHeight(x, z) {
       if (heightGrid) {
@@ -921,7 +939,7 @@
       buildEdgeStrip((i) => 0 * cols + (TERRAIN_SEGMENTS - i), 0, -1);
 
       // Tampa inferior sólida fechando 100% a base do bloco
-      const half = WORLD_SIZE * 0.5;
+      const half = worldSize * 0.5;
       pushQuad(
         -half, SKIRT_BASE_Y,  half,
          half, SKIRT_BASE_Y,  half,
@@ -1006,9 +1024,9 @@
     buildSealedBorderWalls();
 
     /* ----------------------------------------------------------------------
-       3. Malha Global da Água (96x96 = -56% polígonos com ondas por pixel!)
+       3. Malha Global da Água (alinhada 1:1 com TERRAIN_SEGMENTS = sem triângulos cruzando margens!)
        ---------------------------------------------------------------------- */
-    const waterSegs = 96;
+    const waterSegs = TERRAIN_SEGMENTS;
     const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, waterSegs, waterSegs);
     waterGeo.rotateX(-Math.PI / 2);
 
@@ -1016,7 +1034,7 @@
     const bedHeightArr = new Float32Array(wPos.count);
     const flowDirArr = new Float32Array(wPos.count * 2);
     const waterCols = waterSegs + 1;
-    const waterCell = WORLD_SIZE / waterSegs;
+    let waterCell = worldSize / waterSegs;
 
     function fillWaterFlowAndBed() {
       for (let i = 0; i < wPos.count; i++) {
@@ -1147,8 +1165,59 @@
     waterMesh.renderOrder = 2;
     worldGroup.add(waterMesh);
 
-    // Gera um mapa totalmente novo a partir de uma seed (relevo, rio, margens, água e bordas)
-    function regenerate(seedInput) {
+    function applyMapScaleGeometry(scaleInput) {
+      const nextScale = scaleInput === 2 || scaleInput === 4 ? scaleInput : 1;
+      if (nextScale === mapScale) return false;
+      mapScale = nextScale;
+      worldSize = WORLD_SIZE * mapScale;
+      halfWorld = worldSize * 0.5;
+      cellSize = worldSize / TERRAIN_SEGMENTS;
+      waterCell = worldSize / waterSegs;
+
+      // Recalcula coordenadas X/Z da malha do terreno para o novo tamanho (mantendo 196x196 segmentos)
+      for (let iz = 0; iz < cols; iz++) {
+        const wz = -halfWorld + iz * cellSize;
+        const row = iz * cols;
+        for (let ix = 0; ix < cols; ix++) {
+          const i = row + ix;
+          const wx = -halfWorld + ix * cellSize;
+          vertX[i] = wx;
+          vertZ[i] = wz;
+          posAttr.setX(i, wx);
+          posAttr.setZ(i, wz);
+        }
+      }
+
+      // Recalcula coordenadas X/Z da malha de água para cobrir 100% do novo mapa
+      for (let iz = 0; iz < waterCols; iz++) {
+        const wz = -halfWorld + iz * waterCell;
+        const row = iz * waterCols;
+        for (let ix = 0; ix < waterCols; ix++) {
+          const i = row + ix;
+          const wx = -halfWorld + ix * waterCell;
+          wPos.setX(i, wx);
+          wPos.setZ(i, wz);
+        }
+      }
+      wPos.needsUpdate = true;
+      waterGeo.computeBoundingSphere();
+
+      // Expande volume da câmera de sombra proporcionalmente (com limite para manter nitidez)
+      if (sunLight && sunLight.shadow && sunLight.shadow.camera) {
+        const sb = 295 * Math.min(2.2, mapScale);
+        sunLight.shadow.camera.left = -sb;
+        sunLight.shadow.camera.right = sb;
+        sunLight.shadow.camera.top = sb;
+        sunLight.shadow.camera.bottom = -sb;
+        sunLight.shadow.camera.far = 920 * Math.min(2.2, mapScale);
+        sunLight.shadow.camera.updateProjectionMatrix();
+      }
+      return true;
+    }
+
+    // Gera um mapa totalmente novo a partir de uma seed e escala (1x = 640m, 2x = 1280m, 4x = 2560m)
+    function regenerate(seedInput, scaleInput = 1) {
+      applyMapScaleGeometry(Number(scaleInput) || 1);
       configureSeed(seedInput);
       generateBalancedHeightField();
       computeAllAO();
@@ -1162,10 +1231,11 @@
       fillWaterFlowAndBed();
       bedHeightAttr.needsUpdate = true;
       flowDirAttr.needsUpdate = true;
+      if (waterGeo.computeBoundingSphere) waterGeo.computeBoundingSphere();
 
       buildSealedBorderWalls();
       if (renderer && renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
-      return { seed: currentSeed, ...mapStats };
+      return { seed: currentSeed, mapScale, worldSize, ...mapStats };
     }
 
     /* ----------------------------------------------------------------------
@@ -1378,7 +1448,13 @@
     }
 
     return {
-      WORLD_SIZE,
+      get WORLD_SIZE() {
+        return worldSize;
+      },
+      get mapScale() {
+        return mapScale;
+      },
+      getMapScale: () => mapScale,
       WATER_LEVEL,
       worldGroup,
       terrainMesh,
@@ -1401,7 +1477,7 @@
       getSeedHash: () => currentSeedHash,
       getArchetype: () => (gen ? gen.archetype : 'meander'),
       getBayFeature: () => (gen && gen.bayFeature ? { ...gen.bayFeature } : null),
-      getMapStats: () => ({ seed: currentSeed, ...mapStats }),
+      getMapStats: () => ({ seed: currentSeed, mapScale, worldSize, ...mapStats }),
       updateTimeOfDay,
       updateSunElevation
     };

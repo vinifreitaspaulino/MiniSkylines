@@ -548,25 +548,101 @@
     }
 
     /* ----------------------------------------------------------------------
-       3. Áudio do Modo Dirigir (Ignição, Motor Dinâmico, Drift, Buzina, Baque)
+       3. Áudio do Modo Pilotar (3 Marchas + Sons Específicos por Veículo)
        ---------------------------------------------------------------------- */
-    function playCarStart() {
+    function playCarStart(vehicleType = 'sedan') {
       ensureContext();
       setupDriveGraph();
-      playTone(75, 165, 0.22, 'sawtooth', 0.11, driveBus);
-      playTone(150, 110, 0.16, 'triangle', 0.09, driveBus, 0.16);
+      if (vehicleType === 'offroad') {
+        // Motor V6/diesel grave ligando
+        playTone(52, 118, 0.28, 'sawtooth', 0.14, driveBus);
+        playTone(105, 78, 0.20, 'triangle', 0.11, driveBus, 0.18);
+      } else if (vehicleType === 'sport') {
+        // Ignição esportiva com ronco agudo rápido
+        playTone(110, 280, 0.22, 'sawtooth', 0.12, driveBus);
+        playTone(260, 145, 0.20, 'sawtooth', 0.10, driveBus, 0.16);
+      } else if (vehicleType === 'plane') {
+        // Hélice ganhando rotação + fluxo de ar
+        playTone(46, 132, 0.36, 'sawtooth', 0.11, driveBus);
+        playNoiseBurst(0.28, 'bandpass', 520, 960, 1.4, 0.08, false);
+      } else if (vehicleType === 'boat') {
+        // Motor de popa ligando + borbulho na água
+        playTone(58, 108, 0.24, 'triangle', 0.12, driveBus);
+        playNoiseBurst(0.22, 'bandpass', 780, 420, 1.2, 0.11, false);
+      } else {
+        playTone(75, 165, 0.22, 'sawtooth', 0.11, driveBus);
+        playTone(150, 110, 0.16, 'triangle', 0.09, driveBus, 0.16);
+      }
     }
 
-    function playCarHorn() {
+    function playCarHorn(vehicleType = 'sedan') {
       if (!canPlay('horn', 260)) return;
-      playTone(415, 415, 0.24, 'sawtooth', 0.1, driveBus);
-      playTone(523, 523, 0.24, 'sawtooth', 0.09, driveBus);
+      if (vehicleType === 'boat') {
+        // Buzina marítima grave (foghorn)
+        playTone(185, 182, 0.42, 'sawtooth', 0.12, driveBus);
+        playTone(233, 230, 0.42, 'triangle', 0.10, driveBus);
+      } else if (vehicleType === 'offroad') {
+        // Buzina encorpada 4x4
+        playTone(310, 310, 0.28, 'sawtooth', 0.11, driveBus);
+        playTone(390, 390, 0.28, 'sawtooth', 0.10, driveBus);
+      } else if (vehicleType === 'sport') {
+        // Buzina esportiva mais aguda
+        playTone(510, 510, 0.20, 'sawtooth', 0.10, driveBus);
+        playTone(640, 640, 0.20, 'sawtooth', 0.09, driveBus);
+      } else if (vehicleType === 'plane') {
+        // Sinal sonoro de cabine (double chime)
+        playTone(880, 880, 0.10, 'sine', 0.09, driveBus);
+        playTone(1174, 1174, 0.14, 'sine', 0.09, driveBus, 0.11);
+      } else {
+        playTone(415, 415, 0.24, 'sawtooth', 0.1, driveBus);
+        playTone(523, 523, 0.24, 'sawtooth', 0.09, driveBus);
+      }
     }
 
     function playCarBump() {
       if (!canPlay('carBump', 220)) return;
       playNoiseBurst(0.14, 'lowpass', 340, 85, 1.0, 0.22, true);
       playTone(105, 44, 0.14, 'triangle', 0.2);
+    }
+
+    // Câmbio de 3 marchas (Sedan / Off-Road) e 4 marchas (Esportivo até 300 km/h)
+    const CAR_GEARS_3 = [
+      { min: 0.00, max: 0.40, up: 0.37, down: -1.0 },
+      { min: 0.22, max: 0.75, up: 0.71, down: 0.27 },
+      { min: 0.52, max: 1.25, up: 9.99, down: 0.59 }
+    ];
+    const CAR_GEARS_4 = [
+      { min: 0.00, max: 0.30, up: 0.28, down: -1.0 },
+      { min: 0.16, max: 0.56, up: 0.53, down: 0.20 },
+      { min: 0.38, max: 0.84, up: 0.80, down: 0.44 },
+      { min: 0.64, max: 1.20, up: 9.99, down: 0.70 }
+    ];
+    let currentGear = 0; // 0..2 (1ª, 2ª, 3ª marcha)
+    let lastVehicleType = 'sedan';
+    let lastGearChangeTime = 0;
+    let shiftCutUntil = 0;
+    let shiftDir = 0;
+
+    function playGearShift(isUpshift, isTurbo, vehicleType) {
+      if (!ctx || !driveBus || muted) return;
+      if (isUpshift) {
+        if (vehicleType === 'sport') {
+          // Estouro esportivo seco + sopro turbo na troca
+          playNoiseBurst(0.075, 'bandpass', 1800, 720, 1.8, 0.085, false);
+          playTone(168, 84, 0.06, 'sawtooth', 0.075, driveBus);
+        } else if (vehicleType === 'offroad') {
+          // Engate mecânico mais grave e pesado
+          playTone(105, 48, 0.08, 'triangle', 0.10, driveBus);
+        } else {
+          playTone(135, 62, 0.065, 'triangle', 0.085, driveBus);
+          if (isTurbo) {
+            playNoiseBurst(0.085, 'bandpass', 2400, 1200, 2.2, 0.055, false);
+          }
+        }
+      } else {
+        const base = vehicleType === 'sport' ? 128 : vehicleType === 'offroad' ? 76 : 95;
+        playTone(base, base * 1.45, 0.075, 'sawtooth', 0.06, driveBus);
+      }
     }
 
     function updateDriveAudio(active, tel) {
@@ -578,27 +654,150 @@
 
       const now = ctx.currentTime;
       if (!active || !tel) {
+        currentGear = 0;
+        shiftCutUntil = 0;
+        shiftDir = 0;
         engineGain.gain.setTargetAtTime(0.0, now, 0.08);
         tireGain.gain.setTargetAtTime(0.0, now, 0.06);
         return;
       }
 
+      const vType = tel.vehicleType || 'sedan';
+      if (vType !== lastVehicleType) {
+        lastVehicleType = vType;
+        currentGear = 0;
+        shiftCutUntil = 0;
+        shiftDir = 0;
+      }
+
       const speedKmh = Math.abs(tel.speedKmh || 0);
-      const speedNorm = Math.min(1, speedKmh / 120);
-      const turboBoost = tel.turbo ? 1.18 : 1.0;
-      const accelBoost = tel.accelerating ? 1.08 : 1.0;
+      const maxKmh = Math.max(60, tel.maxKmh || 100);
+      const speedRatio = Math.min(1.4, speedKmh / maxKmh);
+      const isTurbo = Boolean(tel.turbo);
+      const isAccel = Boolean(tel.accelerating);
 
-      // Frequência do motor sobe conforme velocidade + aceleração + turbo
-      const rpmFreq = (48 + speedNorm * 128) * turboBoost * accelBoost;
-      engineOsc1.frequency.setTargetAtTime(rpmFreq, now, 0.06);
-      engineOsc2.frequency.setTargetAtTime(rpmFreq * 2.02, now, 0.06);
-      engineFilter.frequency.setTargetAtTime(190 + speedNorm * 680 * turboBoost, now, 0.07);
-      engineGain.gain.setTargetAtTime(0.08 + speedNorm * 0.12 + (tel.turbo ? 0.04 : 0), now, 0.07);
+      // --- 1. AVIÃO (hélice contínua + vento aerodinâmico, sem marchas) ---
+      if (vType === 'plane') {
+        const airNorm = Math.min(1.15, speedKmh / 195);
+        const propFreq = 50 + airNorm * 78 + (isAccel ? 8 : 0) + (isTurbo ? 7 : 0);
+        engineOsc1.frequency.setTargetAtTime(propFreq, now, 0.08);
+        engineOsc2.frequency.setTargetAtTime(propFreq * 1.5, now, 0.08);
+        engineFilter.frequency.setTargetAtTime(240 + airNorm * 620, now, 0.08);
+        engineGain.gain.setTargetAtTime(0.085 + airNorm * 0.095, now, 0.08);
 
-      // Chiado de pneu no freio de mão ou curva fechada em alta velocidade
-      const screech = tel.drifting ? Math.min(1, speedKmh / 45) : 0;
-      tireGain.gain.setTargetAtTime(screech * 0.11, now, 0.04);
-      tireFilter.frequency.setTargetAtTime(1550 + screech * 550, now, 0.05);
+        // Fluxo de vento proporcional à velocidade no ar
+        tireFilter.frequency.setTargetAtTime(420 + airNorm * 580, now, 0.08);
+        tireGain.gain.setTargetAtTime(airNorm * 0.075, now, 0.08);
+        return;
+      }
+
+      // --- 2. BARCO (motor de popa grave + rastro/espuma na água, sem marchas) ---
+      if (vType === 'boat') {
+        const waterNorm = Math.min(1.2, speedKmh / 115);
+        const boatFreq = 38 + waterNorm * 72 * (isTurbo ? 1.12 : 1.0) + (isAccel ? 5 : 0);
+        engineOsc1.frequency.setTargetAtTime(boatFreq, now, 0.07);
+        engineOsc2.frequency.setTargetAtTime(boatFreq * 2.0, now, 0.07);
+        engineFilter.frequency.setTargetAtTime(160 + waterNorm * 480, now, 0.07);
+        engineGain.gain.setTargetAtTime(0.08 + waterNorm * 0.11 + (isTurbo ? 0.025 : 0), now, 0.07);
+
+        // Som de água cortando o casco + espuma atrás da popa
+        tireFilter.frequency.setTargetAtTime(680 + waterNorm * 680, now, 0.07);
+        tireGain.gain.setTargetAtTime(waterNorm * 0.105, now, 0.06);
+        return;
+      }
+
+      // --- 3. VEÍCULOS TERRESTRES (Sedan/Off-Road: 3 marchas | Esportivo: 4 marchas) ---
+      const gearTable = tel.gears === 4 || vType === 'sport' ? CAR_GEARS_4 : CAR_GEARS_3;
+      if (currentGear >= gearTable.length) currentGear = gearTable.length - 1;
+      const isReverse = Boolean(tel.reverse);
+      let rpmNorm = 0.08;
+      if (isReverse) {
+        currentGear = 0;
+        rpmNorm = Math.min(1.0, 0.14 + (speedKmh / 38) * 0.82);
+      } else {
+        const stretch = isTurbo ? 1.12 : 1.0;
+        const canShift = now - lastGearChangeTime > 0.30;
+        if (canShift) {
+          if (
+            currentGear < gearTable.length - 1 &&
+            speedRatio >= gearTable[currentGear].up * stretch &&
+            isAccel
+          ) {
+            currentGear += 1;
+            lastGearChangeTime = now;
+            shiftCutUntil = now + (vType === 'sport' ? 0.105 : 0.135);
+            shiftDir = 1;
+            playGearShift(true, isTurbo, vType);
+          } else if (currentGear > 0 && speedRatio <= gearTable[currentGear].down) {
+            currentGear -= 1;
+            lastGearChangeTime = now;
+            shiftCutUntil = now + 0.09;
+            shiftDir = -1;
+            playGearShift(false, false, vType);
+          }
+        }
+        if (speedKmh < 2.0) currentGear = 0;
+
+        const g = gearTable[currentGear];
+        const span = Math.max(0.18, g.max * stretch - g.min);
+        const gearProgress = Math.max(0, Math.min(1.08, (speedRatio - g.min) / span));
+        const baseIdle = currentGear === 0 ? 0.08 : 0.25;
+        rpmNorm = baseIdle + gearProgress * (0.98 - baseIdle);
+      }
+
+      const inShiftCut = now < shiftCutUntil;
+      if (inShiftCut && shiftDir === -1) {
+        rpmNorm = Math.min(1.08, rpmNorm + 0.14);
+      }
+
+      // Timbre específico de cada carro terrestre
+      let baseHz = 42;
+      let spanHz = 112;
+      let harmRatio = 2.01;
+      let filterBase = 165;
+      let filterSpan = 740;
+      if (vType === 'offroad') {
+        baseHz = 33;
+        spanHz = 84;
+        harmRatio = 1.5;
+        filterBase = 135;
+        filterSpan = 520;
+      } else if (vType === 'sport') {
+        baseHz = 56;
+        spanHz = 158;
+        harmRatio = 2.48;
+        filterBase = 230;
+        filterSpan = 1020;
+      }
+
+      const turboMul = isTurbo ? 1.1 : 1.0;
+      const throttleMul = isAccel ? 1.05 : 0.94;
+      const rpmFreq = (baseHz + rpmNorm * spanHz) * turboMul * throttleMul;
+      const freqTau = inShiftCut ? 0.045 : 0.06;
+
+      engineOsc1.frequency.setTargetAtTime(rpmFreq, now, freqTau);
+      engineOsc2.frequency.setTargetAtTime(rpmFreq * (isReverse ? 2.65 : harmRatio), now, freqTau);
+
+      const cutGainMul = inShiftCut && shiftDir === 1 ? 0.50 : 1.0;
+      const cutFilterMul = inShiftCut && shiftDir === 1 ? 0.66 : 1.0;
+      const filterTarget = (filterBase + rpmNorm * filterSpan * (isAccel ? 1.16 : 0.8)) * turboMul * cutFilterMul;
+      const gainTarget = (0.075 + rpmNorm * 0.125 + (isAccel ? 0.025 : 0) + (isTurbo ? 0.03 : 0)) * cutGainMul;
+
+      engineFilter.frequency.setTargetAtTime(filterTarget, now, inShiftCut ? 0.035 : 0.065);
+      engineGain.gain.setTargetAtTime(gainTarget, now, inShiftCut ? 0.03 : 0.06);
+
+      // Pneus: chiado no drift ou ruído de cascalho/terra no off-road
+      if (tel.drifting) {
+        const screech = Math.min(1, speedKmh / 45);
+        tireFilter.frequency.setTargetAtTime(1550 + screech * 550, now, 0.05);
+        tireGain.gain.setTargetAtTime(screech * 0.11, now, 0.04);
+      } else if (!tel.onRoad && speedKmh > 6) {
+        const dirtNorm = Math.min(1, speedKmh / 85);
+        tireFilter.frequency.setTargetAtTime(520 + dirtNorm * 320, now, 0.07);
+        tireGain.gain.setTargetAtTime(dirtNorm * (vType === 'offroad' ? 0.065 : 0.045), now, 0.06);
+      } else {
+        tireGain.gain.setTargetAtTime(0.0, now, 0.05);
+      }
     }
 
     function isMuted() {
